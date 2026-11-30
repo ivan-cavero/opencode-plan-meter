@@ -1,0 +1,77 @@
+# Contributing to OpenCode Plan Meter
+
+Thanks for helping. This guide covers the layout, the local loop, and how to add a provider.
+
+## Layout
+
+```
+index.ts              Server plugin: registers the usage RPC
+rpc.ts                RPC contract (JSON Schema): the only shape that crosses to the window
+src/quota/index.ts    Runs the readers in parallel, 90 s cache, one in-flight read
+src/quota/types.ts    Shared helpers (ok/failed builders, prune, ISO parsing)
+src/quota/<name>.ts   One reader per provider
+rune/plugin.toml      Rune plugin manifest
+rune/init.luau        The "Plans" side panel
+rune/icons/*.svg      Provider marks, drawn with currentColor
+scripts/              install / uninstall / smoke test
+```
+
+## Local loop
+
+1. Install as described in the README. The install script links your clone, so edits apply directly.
+2. Server part: after editing `index.ts` or `src/`, save; OpenCode reloads watched local plugins. If it does not,
+   run `opencode reload` or `opencode service restart`.
+3. Window part: after editing `rune/`, use *Settings → Extensions → Plugins → Subscription usage → Reload*.
+4. Run the checks before opening a PR:
+
+   ```powershell
+   npm install
+   npm run typecheck
+   bun scripts/smoke.ts
+   ```
+
+You can render the panel without touching your running app, with Rune's headless mode:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\OpenCode Rune\opencode-desktop.exe" --scene session --at 3 --settle `
+  --snap panel.png --plugin-dir ./rune
+```
+
+The demo scene has no server, so the panel shows its error state; that still proves the Luau code loads and draws.
+
+## Adding a provider
+
+1. Create `src/quota/<provider>.ts` exporting `read<Provider>(options): Promise<UsageAccount>`.
+   - Build results with `ok({...})` and `failed(id, provider, label, note)` from `types.ts`.
+   - Only report numbers the provider states. Never derive a percentage from local token counts.
+   - Identify windows by kind or duration, never by array position.
+   - Keep secrets inside the function. Never put a token in `note` or in an error message.
+   - Use `AbortSignal.timeout(...)` for HTTP and `execFile` (no shell) for CLIs.
+   - Export the pure parse function separately so it can be tested without network.
+2. Register it in `READERS` in `src/quota/index.ts`, with aliases for the `enabled` option.
+3. Add an icon: `rune/icons/<icon>.svg` (single colour, `fill="currentColor"`, a `viewBox`) and an entry in
+   `BRAND` in `rune/init.luau`, keyed by the account's `provider`.
+4. Document it in the README table.
+
+## Changing the RPC
+
+`rpc.ts` is validated on output: an optional field must be **absent**, not `undefined` (`prune()` in
+`types.ts` handles that). If you add a field, add it to both the TypeScript type and the schema, and keep
+`additionalProperties: false`.
+
+## Style
+
+- TypeScript: strict mode, small pure functions, no `any` in new public types.
+- Luau: `--!strict`; render functions must not yield, so do network work in `task.spawn` or handlers.
+- Commits: short imperative subject (`Add Gemini reader`, `Fix weekly reset parsing`).
+
+## Pull requests
+
+- One topic per PR. Include a screenshot when the panel changes.
+- Describe how you tested (which accounts, which OS).
+- Never paste real tokens, cookies or raw API responses containing account identifiers in issues or PRs.
+
+## Reporting bugs
+
+Open an issue with your OS, the OpenCode Rune version (*Settings → About*), what the card shows, and the output
+of `bun scripts/smoke.ts` (it contains no secrets).

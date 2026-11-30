@@ -1,0 +1,25 @@
+{
+  "name": "opencode-plan-meter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Subscription allowance meters (OpenDesign, Claude) as a side panel in OpenCode Rune",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ivan-cavero/opencode-plan-meter.git"
+  },
+  "exports": {
+    ".": "./index.ts",
+    "./rpc": "./rpc.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke": "bun scripts/smoke.ts"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.4.2",
+    "@types/node": "24.12.2",
+    "typescript": "5.8.2"
+  }
+}

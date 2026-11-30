@@ -1,0 +1,10 @@
+id = "usage-meter"
+name = "Subscription usage"
+version = "1.0.0"
+contract = "1.15"
+description = "Subscription allowance meters (OpenDesign, Claude) in the session side region"
+entry = "init.luau"
+
+[[stores]]
+name = "report"
+scope = "global"
