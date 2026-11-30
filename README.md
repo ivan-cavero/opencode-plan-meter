@@ -85,6 +85,28 @@ Options go in the plugin entry of `opencode.json`; all are optional.
 
 The `VELA_BIN` and `CLAUDE_CONFIG_DIR` environment variables are honoured as well.
 
+## Several OpenDesign accounts
+
+Vela keeps one session per home folder (`<home>/.amr/config.json`), so each extra account gets its own folder:
+
+```powershell
+$home2 = "$HOME\.plan-meter\opendesign-work"
+New-Item -ItemType Directory -Force $home2 | Out-Null
+$env:USERPROFILE = $home2; $env:HOME = $home2
+& "$env:LOCALAPPDATA\Programs\Open Design\resources\open-design\bin\vela.exe" login   # approve it in a private window
+```
+
+Then list the accounts in the plugin options; one card appears per entry. Without `home`, the account is the one signed in to the Open Design app. The plan name on each card (Free, Go, Pro...) comes from the account's own billing data.
+
+```jsonc
+"opendesignAccounts": [
+  { "id": "personal", "label": "OpenDesign personal" },
+  { "id": "work", "label": "OpenDesign work", "home": "C:\\Users\\me\\.plan-meter\\opendesign-work" }
+]
+```
+
+Accounts in the same workspace share its plan limits, so their cards show the same numbers.
+
 ## Troubleshooting
 
 | Symptom | Fix |

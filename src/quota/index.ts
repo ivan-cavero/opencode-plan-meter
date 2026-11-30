@@ -27,7 +27,7 @@ export type ProviderDescriptor = {
   readonly icon?: string;
   /** Brand tint, `#RRGGBB`. */
   readonly color?: string;
-  readonly read: (options: CollectOptions) => Promise<UsageAccount>;
+  readonly read: (options: CollectOptions) => Promise<UsageAccount | readonly UsageAccount[]>;
 };
 
 export const PROVIDERS: readonly ProviderDescriptor[] = [
@@ -43,6 +43,7 @@ const cacheKey = (options: CollectOptions) =>
     options.velaPath ?? "",
     options.workspaceId ?? "",
     options.anthropicConfigDir ?? "",
+    options.opendesignAccounts ?? [],
     options.enabled ?? [],
   ]);
 
@@ -69,13 +70,15 @@ export async function collectUsage(options: CollectOptions = {}, force = false):
   if (inFlight) return inFlight;
 
   const run = (async () => {
-    const fresh = await Promise.all(
-      selected(options).map(async (reader) => {
+    const groups = await Promise.all(
+      selected(options).map(async (reader): Promise<UsageAccount[]> => {
         try {
-          const account = await reader.read(options);
-          return prune({ ...account, icon: reader.icon, color: reader.color });
+          const read = await reader.read(options);
+          return (Array.isArray(read) ? read : [read as UsageAccount]).map((account) =>
+            prune({ ...account, icon: reader.icon, color: reader.color }),
+          );
         } catch (error) {
-          return {
+          return [{
             id: reader.id,
             provider: reader.provider,
             label: reader.label,
@@ -83,10 +86,11 @@ export async function collectUsage(options: CollectOptions = {}, force = false):
             windows: [],
             note: "Read failed: " + (error as Error).message,
             fetchedAt: new Date().toISOString(),
-          } satisfies UsageAccount;
+          } satisfies UsageAccount];
         }
       }),
     );
+    const fresh = groups.flat();
     const accounts = fresh.map((entry) => {
       if (entry.status === "ok") {
         lastGood.set(entry.id, entry);

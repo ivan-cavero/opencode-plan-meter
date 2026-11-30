@@ -1,5 +1,15 @@
 import type { UsageAccount, UsageBalance, UsageWindow } from "../../rpc.ts";
 
+export type OpenDesignAccountOption = {
+  /** Stable id, unique across accounts. */
+  readonly id: string;
+  /** Card title; defaults to "OpenDesign" plus the signed-in name when there are several. */
+  readonly label?: string;
+  /** Folder that holds this account's `.amr/config.json` (Vela's session). Defaults to your home. */
+  readonly home?: string;
+  readonly workspaceId?: string;
+};
+
 export type CollectOptions = {
   /** Claude Code config directory; defaults to ~/.claude. */
   readonly anthropicConfigDir?: string;
@@ -7,6 +17,8 @@ export type CollectOptions = {
   readonly velaPath?: string;
   /** OpenDesign workspace id; discovered from the CLI session when omitted. */
   readonly workspaceId?: string;
+  /** OpenDesign accounts, each with its own Vela session folder. One default account when omitted. */
+  readonly opendesignAccounts?: readonly OpenDesignAccountOption[];
   /** Provider ids to read; all when omitted. */
   readonly enabled?: readonly string[];
 };

@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import { clampPct, failed, isoDate, num, ok, type CollectOptions } from "./types.ts";
+import { clampPct, failed, isoDate, num, ok, type CollectOptions, type OpenDesignAccountOption } from "./types.ts";
 import type { UsageAccount, UsageWindow } from "../../rpc.ts";
 
 /**
@@ -38,12 +39,23 @@ const locate = (options: CollectOptions): string | null =>
   candidates(options).find((path) => existsSync(path)) ?? null;
 
 /** Runs one Vela command and parses its JSON; stderr is never echoed into the reply. */
-function runVela(bin: string, args: readonly string[], timeoutMs = 20_000): Promise<Record<string, any> | null> {
+function runVela(
+  bin: string,
+  args: readonly string[],
+  home?: string,
+  timeoutMs = 20_000,
+): Promise<Record<string, any> | null> {
   return new Promise((resolve) => {
     execFile(
       bin,
       args as string[],
-      { timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
+      {
+        timeout: timeoutMs,
+        windowsHide: true,
+        maxBuffer: 4 * 1024 * 1024,
+        // Vela keeps its session under the user's home, so another home means another account.
+        env: home ? { ...process.env, USERPROFILE: home, HOME: home } : process.env,
+      },
       (error, stdout) => {
         if (error) return resolve(null);
         try {
@@ -127,61 +139,75 @@ export function parseOpenDesign(body: Record<string, any>): {
   };
 }
 
-export async function readOpenDesign(options: CollectOptions): Promise<UsageAccount> {
-  const id = "opendesign";
-  const label = "OpenDesign";
-  const bin = locate(options);
-  if (!bin) {
-    return failed(
-      id,
-      "opendesign",
-      label,
-      "Vela CLI not found. Install Open Design, or set velaPath (or VELA_BIN) to its vela binary.",
-    );
-  }
+const cap = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
-  const discovered = options.workspaceId ?? (await runVela(bin, ["team-projects", "list"]))?.workspaceId;
+/** The signed-in user's name from Vela's own session file; nothing secret is read from it. */
+function signedInName(home: string | undefined): string | undefined {
+  try {
+    const raw = JSON.parse(readFileSync(join(home ?? homedir(), ".amr", "config.json"), "utf8")) as Record<string, any>;
+    const profile = raw?.profiles?.prod ?? Object.values(raw?.profiles ?? {})[0];
+    const name = String((profile as Record<string, any> | undefined)?.user?.name ?? "");
+    return name || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function readOne(bin: string, account: OpenDesignAccountOption, multiple: boolean, options: CollectOptions): Promise<UsageAccount> {
+  const id = account.id;
+  const name = multiple ? signedInName(account.home) : undefined;
+  const label = account.label ?? (name ? "OpenDesign · " + name : "OpenDesign");
+  const home = account.home;
+
+  const discovered = account.workspaceId ?? options.workspaceId ?? (await runVela(bin, ["team-projects", "list"], home))?.workspaceId;
   const workspaceId = typeof discovered === "string" && discovered ? discovered : undefined;
   if (!workspaceId) {
-    return failed(id, "opendesign", label, 'Not signed in to Open Design. Run "vela login" once, then reload.');
+    return failed(id, "opendesign", label, "Not signed in to Open Design" + (home ? " in " + home : "") + '. Run "vela login" for this account, then reload.');
   }
 
-  const snapshot = await runVela(bin, ["billing", "workspace-snapshot", "--format", "json", "--workspace-id", workspaceId]);
+  const snapshot = await runVela(bin, ["billing", "workspace-snapshot", "--format", "json", "--workspace-id", workspaceId], home);
   const body =
-    snapshot ??
-    (await runVela(bin, ["billing", "preflight", "--format", "json", "--workspace-id", workspaceId]));
+    snapshot ?? (await runVela(bin, ["billing", "preflight", "--format", "json", "--workspace-id", workspaceId], home));
   if (!body) {
     return failed(id, "opendesign", label, 'Vela could not read the billing snapshot. Check "vela auth status".');
   }
 
   const parsed = parseOpenDesign(body);
-  const summary = await runVela(bin, ["billing", "summary", "--format", "json"]);
+  const summary = await runVela(bin, ["billing", "summary", "--format", "json"], home);
   const periodEnd = isoDate(summary?.subscriptionCurrentPeriodEnd);
 
-  if (parsed.windows.length === 0 && parsed.balanceUsd === undefined) {
-    const eligible = (body?.codingPlan as Record<string, any> | undefined)?.eligible;
-    const active = (body?.billing as Record<string, any> | undefined)?.billingState === "active";
-    const known = eligible === false || (active === false && eligible === undefined);
-    return failed(
-      id,
-      "opendesign",
-      label,
-      known ? "No active coding plan on this workspace." : "OpenDesign returned no plan windows.",
-    );
+  // The plan name follows the account: the workspace plan when it has one, else the personal
+  // tier, else Free. A free account has no windows, only a wallet.
+  const tier = parsed.planLabel ?? (typeof summary?.membershipTier === "string" && summary.membershipTier ? cap(summary.membershipTier) : "Free");
+  const wallet = parsed.balanceUsd ?? num(summary?.totalAvailableCreditsUsd) ?? undefined;
+
+  if (parsed.windows.length === 0 && wallet === undefined) {
+    return failed(id, "opendesign", label, "OpenDesign returned no plan windows.");
   }
 
   return ok({
     id,
     provider: "opendesign",
     label,
-    planLabel: parsed.planLabel,
+    planLabel: tier,
     windows: parsed.windows,
-    balance: parsed.windows.length > 0 || parsed.balanceUsd !== undefined
-      ? {
-          available: parsed.balanceUsd ?? 0,
-          unit: "usd" as const,
-        }
-      : undefined,
+    balance: wallet !== undefined ? { available: wallet, unit: "usd" as const } : undefined,
+    note: parsed.windows.length === 0 ? "No plan limits: this account has a wallet only." : undefined,
     periodEnd,
   });
+}
+
+/** One card per configured account; a single default account when none are configured. */
+export async function readOpenDesign(options: CollectOptions): Promise<UsageAccount[]> {
+  const bin = locate(options);
+  const accounts: readonly OpenDesignAccountOption[] =
+    options.opendesignAccounts && options.opendesignAccounts.length > 0
+      ? options.opendesignAccounts
+      : [{ id: "opendesign" }];
+  if (!bin) {
+    return accounts.map((account) =>
+      failed(account.id, "opendesign", account.label ?? "OpenDesign", "Vela CLI not found. Install Open Design, or set velaPath (or VELA_BIN) to its vela binary."),
+    );
+  }
+  return Promise.all(accounts.map((account) => readOne(bin, account, accounts.length > 1, options)));
 }

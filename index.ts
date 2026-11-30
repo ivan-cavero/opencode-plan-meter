@@ -16,6 +16,16 @@ export default Plugin.define({
         typeof options.anthropicConfigDir === "string" ? options.anthropicConfigDir : undefined,
       velaPath: typeof options.velaPath === "string" ? options.velaPath : undefined,
       workspaceId: typeof options.workspaceId === "string" ? options.workspaceId : undefined,
+      opendesignAccounts: Array.isArray(options.opendesignAccounts)
+        ? (options.opendesignAccounts as Array<Record<string, unknown>>)
+            .filter((entry) => typeof entry?.id === "string" && entry.id !== "")
+            .map((entry) => ({
+              id: String(entry.id),
+              label: typeof entry.label === "string" ? entry.label : undefined,
+              home: typeof entry.home === "string" ? entry.home : undefined,
+              workspaceId: typeof entry.workspaceId === "string" ? entry.workspaceId : undefined,
+            }))
+        : undefined,
       enabled: Array.isArray(options.enabled) ? (options.enabled as string[]) : undefined,
     };
 
