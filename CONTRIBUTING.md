@@ -14,7 +14,7 @@ rune/plugin.toml      Rune plugin manifest
 rune/init.luau        The "Plans" side panel
 rune/icons/*.svg      Provider marks, drawn with currentColor
 docs/                 Per-provider guides (docs/opendesign.md)
-scripts/              install / uninstall / add-opendesign-account / smoke test
+scripts/              install / uninstall / add-opendesign-account (.mjs, any OS; .ps1 wrappers) and smoke test
 ```
 
 ## Local loop
@@ -28,7 +28,7 @@ scripts/              install / uninstall / add-opendesign-account / smoke test
    ```powershell
    npm install
    npm run typecheck
-   bun scripts/smoke.ts
+   node scripts/smoke.ts   # Node 24+, or bun
    ```
 
 You can render the panel without touching your running app, with Rune's headless mode:
@@ -66,6 +66,7 @@ The demo scene has no server, so the panel shows its error state; that still pro
 
 - TypeScript: strict mode, small pure functions, no `any` in new public types.
 - Luau: `--!strict`; render functions must not yield, so do network work in `task.spawn` or handlers.
+- Scripts and server code must work on Windows, Linux and macOS: no hard-coded drive letters or `\\`, build paths with `node:path`, and keep per-OS paths in one place.
 - Commits: short imperative subject (`Add Gemini reader`, `Fix weekly reset parsing`).
 
 ## Pull requests

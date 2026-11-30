@@ -15,11 +15,17 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "smoke": "bun scripts/smoke.ts"
+    "smoke": "node scripts/smoke.ts",
+    "plugin:install": "node scripts/install.mjs",
+    "plugin:uninstall": "node scripts/uninstall.mjs",
+    "plugin:add-opendesign": "node scripts/add-opendesign-account.mjs"
   },
   "devDependencies": {
     "@opencode/plugin": "2.4.2",
     "@types/node": "24.12.2",
     "typescript": "5.8.2"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

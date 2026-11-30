@@ -23,13 +23,13 @@ OpenDesign's CLI, **Vela** (`vela.exe`, shipped inside the Open Design app), kee
 folder **replaces** the previous account.
 
 So **one account = one home folder**. Vela finds its home through `USERPROFILE`/`HOME`, and Plan Meter starts it
-with those two variables pointing at the account's folder.
+with those two variables (on every OS) pointing at the account's folder.
 
 ```
-%USERPROFILE%                       <- the account signed in to the Open Design app (no "home" option)
-  .amr\config.json
-%USERPROFILE%\.plan-meter\work      <- an extra account (option "home")
-  .amr\config.json
+~                                  <- the account signed in to the Open Design app (no "home" option)
+  .amr/config.json
+~/.plan-meter/work                 <- an extra account (option "home")
+  .amr/config.json
 ```
 
 Each `config.json` holds keys. Plan Meter reads the session file only on the server, uses the control key for
@@ -77,16 +77,19 @@ Options of the plugin entry in `~/.config/opencode/opencode.json`:
 - With **no** `opendesignAccounts`, there is one account: the one signed in to the Open Design app.
 - With the list present, **only listed accounts get a card**. Add an entry without `home` to keep the app's
   account.
-- `velaPath` (or `VELA_BIN`) points at `vela.exe` when it is not in the default install location. The global
+- `velaPath` (or `VELA_BIN`) points at `vela` when it is not on your `PATH` or in the default install location.
+  Linux and macOS install folders are best guesses; set it if the card says "Vela CLI not found". The global
   `workspaceId` option applies only when there is a single account.
 
 ## Adding an account
 
-Quick way (needs the plugin installed with `scripts/install.ps1`):
+Quick way (needs the plugin installed with `node scripts/install.mjs`), on Windows, Linux and macOS:
 
-```powershell
-./scripts/add-opendesign-account.ps1 -Id work -Label "OpenDesign work"
+```sh
+node scripts/add-opendesign-account.mjs --id work --label "OpenDesign work"
 ```
+
+Options: `--home <dir>`, `--vela <path>`, `--config-dir <dir>`, `--no-login` (register only).
 
 It creates `~/.plan-meter/opendesign-work`, runs `vela login` with that folder as home, and adds the account to
 `opencode.json` (backup in `opencode.json.bak`). `vela login` prints a link and a code:
@@ -101,13 +104,18 @@ Then restart the OpenCode server (or Rune). If you had no `opendesignAccounts` b
 Manual way: create the folder, run `vela login` with `USERPROFILE` and `HOME` set to it, then add the entry
 by hand.
 
+```sh
+# Linux / macOS
+mkdir -p ~/.plan-meter/opendesign-work
+HOME=~/.plan-meter/opendesign-work vela login
+```
+
 ```powershell
+# Windows (use a new terminal afterwards, so the rest of the session does not keep that home)
 $h = "$HOME\.plan-meter\opendesign-work"; New-Item -ItemType Directory -Force $h | Out-Null
 $env:USERPROFILE = $h; $env:HOME = $h
 & "$env:LOCALAPPDATA\Programs\Open Design\resources\open-design\bin\vela.exe" login
 ```
-
-Open a **new** terminal afterwards (or reset the variables), so the rest of your session does not keep using that home.
 
 ## Removing or replacing an account
 
@@ -134,7 +142,7 @@ the card switches to their own plan on the next read.
 
 | Card note | Cause | Fix |
 | --- | --- | --- |
-| `Vela CLI not found` | `vela.exe` is not at a known path | Set `velaPath` or `VELA_BIN` |
+| `Vela CLI not found` | `vela` is not on `PATH` or at a known path | Set `velaPath` or `VELA_BIN` |
 | `Not signed in to Open Design in <home>` | No session in that folder | Run `vela login` with that home, or the add script |
 | `Vela could not read the billing snapshot` | Session expired or API unreachable | `vela auth status` with the same home, then `vela login` |
 | `OpenDesign returned no plan windows` | No windows and no wallet in the response | Check the account on the Open Design dashboard |
@@ -150,10 +158,11 @@ When a read fails but an earlier one worked, the card keeps the last good number
 
 ## Checking from a terminal
 
-```powershell
-$env:PLAN_METER_OPTIONS = '{"opendesignAccounts":[{"id":"main"},{"id":"work","home":"~/.plan-meter/work"}]}'
-bun scripts/smoke.ts
+```sh
+PLAN_METER_OPTIONS='{"opendesignAccounts":[{"id":"main"},{"id":"work","home":"~/.plan-meter/work"}]}' node scripts/smoke.ts
 ```
+
+On PowerShell set `$env:PLAN_METER_OPTIONS` first. `bun scripts/smoke.ts` works too.
 
 Prints one line per card (labels and percentages only).
 

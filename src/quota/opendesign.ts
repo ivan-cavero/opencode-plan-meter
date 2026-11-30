@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { clampPct, failed, isoDate, num, ok, type CollectOptions, type OpenDesignAccountOption } from "./types.ts";
 import type { UsageAccount, UsageWindow } from "../../rpc.ts";
 
@@ -22,18 +22,32 @@ const WINDOW_NAMES: Record<string, { id: string; label: string; shortLabel: stri
   "7d": { id: "weekly", label: "Weekly limit", shortLabel: "wk", durationSeconds: 604_800 },
 };
 
-/** Candidate locations, newest layout first; the first that exists wins. */
+/**
+ * Candidate locations of `vela`, first existing wins: the option, VELA_BIN, PATH, then the Open Design
+ * app's own folder per OS. The Linux paths are best guesses; set `velaPath` if yours differs.
+ */
 const candidates = (options: CollectOptions): string[] => {
   if (options.velaPath) return [options.velaPath];
   const out: string[] = [];
   if (process.env.VELA_BIN) out.push(process.env.VELA_BIN);
-  const localAppData = process.env.LOCALAPPDATA ?? join(process.env.USERPROFILE ?? "", "AppData", "Local");
-  const programFiles = process.env.PROGRAMFILES ?? "C:\\Program Files";
-  out.push(
-    join(localAppData, "Programs", "Open Design", "resources", "open-design", "bin", "vela.exe"),
-    join(localAppData, "Programs", "Open Design", "resources", "open-design", "bin", "vela"),
-    join(programFiles, "Open Design", "resources", "open-design", "bin", "vela.exe"),
-  );
+  for (const entry of (process.env.PATH ?? "").split(delimiter)) {
+    if (entry) out.push(join(entry, "vela"), join(entry, "vela.exe"));
+  }
+  const rel = join("resources", "open-design", "bin");
+  if (process.platform === "win32") {
+    const localAppData = process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
+    const programFiles = process.env.PROGRAMFILES ?? "C:\\Program Files";
+    out.push(join(localAppData, "Programs", "Open Design", rel, "vela.exe"), join(programFiles, "Open Design", rel, "vela.exe"));
+  } else if (process.platform === "darwin") {
+    out.push(
+      "/Applications/Open Design.app/Contents/Resources/open-design/bin/vela",
+      join(homedir(), "Applications", "Open Design.app", "Contents", "Resources", "open-design", "bin", "vela"),
+    );
+  } else {
+    for (const base of ["/opt/Open Design", "/opt/open-design", "/usr/lib/open-design", "/usr/lib/Open Design", join(homedir(), ".local", "share", "Open Design"), join(homedir(), ".local", "share", "open-design")]) {
+      out.push(join(base, rel, "vela"));
+    }
+  }
   return out;
 };
 
