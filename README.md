@@ -6,7 +6,7 @@ allowance, when each window resets, and the wallet balance where the provider ha
 
 | Provider | What it shows | Where the numbers come from |
 | --- | --- | --- |
-| **OpenDesign** (Go plan) | 5-hour and weekly limits, wallet, billing period end | The `vela` CLI bundled with the Open Design app, already signed in |
+| **OpenDesign** (Free, Go, Pro...) | Plan, 5-hour and weekly limits, wallet, billing period end. Several accounts, one card each | Open Design's billing API with the session saved by its `vela` CLI. See [docs/opendesign.md](docs/opendesign.md) |
 | **Claude** (Pro / Max) | 5-hour session and weekly limits (plus per-model weekly limits when present) | Anthropic's OAuth usage endpoint, using Claude Code's saved sign-in |
 
 Every percentage comes from the provider itself; nothing is estimated from local token counts.
@@ -20,13 +20,13 @@ OpenCode server                              OpenCode Rune window
 +-------------------------------+   HTTP    +------------------------------+
 | index.ts  (server plugin)     | <-------- | rune/init.luau (Luau plugin) |
 |  RPC  usage.report            |  /api/rpc |  "Plans" side panel          |
-|  src/quota/anthropic.ts       | --------> |  polls every 2 minutes       |
+|  src/quota/anthropic.ts       | --------> |  polls every minute       |
 |  src/quota/opendesign.ts      |  numbers  |  Refresh, Ctrl+Shift+U       |
 +-------------------------------+   only    +------------------------------+
 ```
 
 - **Server part** (`index.ts`, `rpc.ts`, `src/quota/`) runs inside the OpenCode server. It reads credentials,
-  calls each provider, and caches the result for 90 seconds so providers are not hammered.
+  calls each provider, and caches the result for about a minute, backs off when a provider rate-limits, and keeps the last good reading on screen (marked) if a later read fails.
 - **Window part** (`rune/`) is a native Rune plugin written in Luau. It only receives labels, percentages and
   reset times. No token, cookie or key ever reaches the window.
 
@@ -76,7 +76,8 @@ Options go in the plugin entry of `opencode.json`; all are optional.
         "enabled": ["claude", "opendesign"],          // readers to run (default: all)
         "anthropicConfigDir": "C:\\Users\\me\\.claude",  // Claude Code config dir (default: ~/.claude)
         "velaPath": "C:\\...\\vela.exe",               // Open Design CLI (default: auto-detected)
-        "workspaceId": "..."                          // OpenDesign workspace (default: discovered)
+        "workspaceId": "...",                         // OpenDesign workspace (default: discovered)
+        "opendesignAccounts": []                      // see docs/opendesign.md
       }
     }
   ]
@@ -87,25 +88,14 @@ The `VELA_BIN` and `CLAUDE_CONFIG_DIR` environment variables are honoured as wel
 
 ## Several OpenDesign accounts
 
-Vela keeps one session per home folder (`<home>/.amr/config.json`), so each extra account gets its own folder:
+Each account gets its own `vela` session folder and its own card:
 
 ```powershell
-$home2 = "$HOME\.plan-meter\opendesign-work"
-New-Item -ItemType Directory -Force $home2 | Out-Null
-$env:USERPROFILE = $home2; $env:HOME = $home2
-& "$env:LOCALAPPDATA\Programs\Open Design\resources\open-design\bin\vela.exe" login   # approve it in a private window
+./scripts/add-opendesign-account.ps1 -Id work -Label "OpenDesign work"
 ```
 
-Then list the accounts in the plugin options; one card appears per entry. Without `home`, the account is the one signed in to the Open Design app. The plan name on each card (Free, Go, Pro...) comes from the account's own billing data.
-
-```jsonc
-"opendesignAccounts": [
-  { "id": "personal", "label": "OpenDesign personal" },
-  { "id": "work", "label": "OpenDesign work", "home": "C:\\Users\\me\\.plan-meter\\opendesign-work" }
-]
-```
-
-Accounts in the same workspace share its plan limits, so their cards show the same numbers.
+The plan on each card (Free, Go, Pro...) comes from that account's own billing data. Accounts that share one
+workspace share its limits. Details, options and how it works: [docs/opendesign.md](docs/opendesign.md).
 
 ## Troubleshooting
 
@@ -122,7 +112,9 @@ percentages only.
 ## Security
 
 - Credentials are read from files the official tools already maintain; Plan Meter stores nothing.
-- `vela` runs with an argument vector and no shell.
+- `vela` runs with an argument vector and no shell. For OpenDesign the saved session key is also used on the
+  server to call the billing API; it never leaves the server process.
+- Extra OpenDesign accounts live in `~/.plan-meter/*` and hold live keys: do not share or commit them.
 - The window half receives numbers and labels only, validated by the RPC schema in `rpc.ts`.
 - Please report security issues privately with GitHub's *Report a vulnerability* button, not in a public issue.
 

@@ -13,7 +13,8 @@ src/quota/<name>.ts   One reader per provider
 rune/plugin.toml      Rune plugin manifest
 rune/init.luau        The "Plans" side panel
 rune/icons/*.svg      Provider marks, drawn with currentColor
-scripts/              install / uninstall / smoke test
+docs/                 Per-provider guides (docs/opendesign.md)
+scripts/              install / uninstall / add-opendesign-account / smoke test
 ```
 
 ## Local loop
@@ -42,6 +43,7 @@ The demo scene has no server, so the panel shows its error state; that still pro
 ## Adding a provider
 
 1. Create `src/quota/<provider>.ts` exporting `read<Provider>(options): Promise<UsageAccount>`.
+   - A reader may return one account or a list (OpenDesign returns one card per configured account).
    - Build results with `ok({...})` and `failed(id, provider, label, note)` from `types.ts`.
    - Only report numbers the provider states. Never derive a percentage from local token counts.
    - Identify windows by kind or duration, never by array position.

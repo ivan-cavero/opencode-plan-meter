@@ -6,13 +6,15 @@ import { clampPct, failed, isoDate, num, ok, type CollectOptions, type OpenDesig
 import type { UsageAccount, UsageWindow } from "../../rpc.ts";
 
 /**
- * OpenDesign Go allowance.
+ * OpenDesign allowance, one card per configured account (see docs/opendesign.md).
  *
- * An inference key (`sk-amr-...`) cannot read billing, and Chromium's cookie store is sealed
- * with an app-bound/DPAPI key on Windows, so neither of those is a portable source. The Open
- * Design app ships Vela, already signed in, whose JSON commands read the same authoritative
- * snapshot the vendor dashboard shows. Vela runs with an argument vector and no shell, so no
- * user-supplied text is ever interpreted, and only parsed numbers leave this module.
+ * An inference key (`sk-amr-...`) cannot read billing, and Chromium's cookie store is sealed with an
+ * app-bound/DPAPI key on Windows, so neither is a portable source. Open Design's own CLI, Vela, keeps
+ * a signed-in session in `<home>/.amr/config.json`. Two sources use it:
+ *   1. the billing API, called with that session's control key (full body: owner, plan, windows);
+ *   2. the `vela` CLI, as a fallback and for workspace discovery (its JSON is trimmed).
+ * Vela runs with an argument vector and no shell, keys never leave this module, and only parsed
+ * numbers and labels are returned.
  */
 
 const WINDOW_NAMES: Record<string, { id: string; label: string; shortLabel: string; durationSeconds: number }> = {
@@ -163,6 +165,10 @@ export function parseOpenDesign(body: Record<string, any>): {
   };
 }
 
+/** Expands a leading ~ so configs can say "~/.plan-meter/work". */
+const expandHome = (value: string | undefined): string | undefined =>
+  value && (value === "~" || value.startsWith("~/") || value.startsWith("~\\")) ? join(homedir(), value.slice(1)) : value;
+
 const cap = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 /** The signed-in user's name from Vela's own session file; nothing secret is read from it. */
@@ -179,11 +185,11 @@ function signedInName(home: string | undefined): string | undefined {
 
 async function readOne(bin: string, account: OpenDesignAccountOption, multiple: boolean, options: CollectOptions): Promise<UsageAccount> {
   const id = account.id;
-  const name = multiple ? signedInName(account.home) : undefined;
+  const name = multiple ? signedInName(expandHome(account.home)) : undefined;
   const label = account.label ?? (name ? "OpenDesign · " + name : "OpenDesign");
-  const home = account.home;
+  const home = expandHome(account.home);
 
-  const discovered = account.workspaceId ?? options.workspaceId ?? (await runVela(bin, ["team-projects", "list"], home))?.workspaceId;
+  const discovered = account.workspaceId ?? (multiple ? undefined : options.workspaceId) ?? (await runVela(bin, ["team-projects", "list"], home))?.workspaceId;
   const workspaceId = typeof discovered === "string" && discovered ? discovered : undefined;
   if (!workspaceId) {
     return failed(id, "opendesign", label, "Not signed in to Open Design" + (home ? " in " + home : "") + '. Run "vela login" for this account, then reload.');
@@ -240,10 +246,9 @@ async function readOne(bin: string, account: OpenDesignAccountOption, multiple: 
 /** One card per configured account; a single default account when none are configured. */
 export async function readOpenDesign(options: CollectOptions): Promise<UsageAccount[]> {
   const bin = locate(options);
-  const accounts: readonly OpenDesignAccountOption[] =
-    options.opendesignAccounts && options.opendesignAccounts.length > 0
-      ? options.opendesignAccounts
-      : [{ id: "opendesign" }];
+  const configured = options.opendesignAccounts && options.opendesignAccounts.length > 0 ? options.opendesignAccounts : [{ id: "opendesign" }];
+  // Ids key the cards and the last-good cache, so a repeated id would overwrite its twin.
+  const accounts = configured.filter((account, index) => configured.findIndex((other) => other.id === account.id) === index);
   if (!bin) {
     return accounts.map((account) =>
       failed(account.id, "opendesign", account.label ?? "OpenDesign", "Vela CLI not found. Install Open Design, or set velaPath (or VELA_BIN) to its vela binary."),
