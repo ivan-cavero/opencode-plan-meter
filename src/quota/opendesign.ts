@@ -69,6 +69,30 @@ function runVela(
   });
 }
 
+/**
+ * Reads one billing endpoint straight from Open Design's API with the account's own session key.
+ * The key stays in this function; only the parsed JSON leaves. Unlike `vela`'s trimmed output, the
+ * API body names the workspace owner and plan, which is how a shared member is told from an owner.
+ */
+async function readApi(home: string | undefined, path: string): Promise<Record<string, any> | null> {
+  try {
+    const raw = JSON.parse(readFileSync(join(home ?? homedir(), ".amr", "config.json"), "utf8")) as Record<string, any>;
+    const profile = (raw?.profiles?.prod ?? Object.values(raw?.profiles ?? {})[0]) as Record<string, any> | undefined;
+    const base = String(profile?.apiUrl ?? "");
+    const key = String(profile?.controlKey ?? "");
+    if (!base.startsWith("https://") || !key) return null;
+    const response = await fetch(base + path, {
+      headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as Record<string, any>;
+    return body && typeof body === "object" ? body : null;
+  } catch {
+    return null;
+  }
+}
+
 const identityFor = (kind: unknown, durationSeconds: unknown) => {
   const named = typeof kind === "string" ? WINDOW_NAMES[kind] : undefined;
   if (named) return named;
@@ -165,7 +189,9 @@ async function readOne(bin: string, account: OpenDesignAccountOption, multiple: 
     return failed(id, "opendesign", label, "Not signed in to Open Design" + (home ? " in " + home : "") + '. Run "vela login" for this account, then reload.');
   }
 
-  const snapshot = await runVela(bin, ["billing", "workspace-snapshot", "--format", "json", "--workspace-id", workspaceId], home);
+  const snapshot =
+    (await readApi(home, "/api/v1/workspaces/" + workspaceId + "/billing/snapshot")) ??
+    (await runVela(bin, ["billing", "workspace-snapshot", "--format", "json", "--workspace-id", workspaceId], home));
   const body =
     snapshot ?? (await runVela(bin, ["billing", "preflight", "--format", "json", "--workspace-id", workspaceId], home));
   if (!body) {
@@ -173,13 +199,27 @@ async function readOne(bin: string, account: OpenDesignAccountOption, multiple: 
   }
 
   const parsed = parseOpenDesign(body);
-  const summary = await runVela(bin, ["billing", "summary", "--format", "json"], home);
+  const summary =
+    (await readApi(home, "/api/v1/billing/summary")) ?? (await runVela(bin, ["billing", "summary", "--format", "json"], home));
   const periodEnd = isoDate(summary?.subscriptionCurrentPeriodEnd);
 
-  // The plan name follows the account: the workspace plan when it has one, else the personal
-  // tier, else Free. A free account has no windows, only a wallet.
-  const tier = parsed.planLabel ?? (typeof summary?.membershipTier === "string" && summary.membershipTier ? cap(summary.membershipTier) : "Free");
-  const wallet = parsed.balanceUsd ?? num(summary?.totalAvailableCreditsUsd) ?? undefined;
+  // A member of someone else's workspace borrows its plan: the limits are shared, but the account's
+  // own plan and wallet are its personal ones. The owner's card shows the workspace plan and wallet.
+  const memberId = body?.workspaceMemberId;
+  const ownerId = body?.owner?.workspaceMemberId;
+  const isMember = typeof memberId === "string" && typeof ownerId === "string" && memberId !== ownerId;
+  const personalTier =
+    typeof summary?.membershipTier === "string" && summary.membershipTier ? cap(summary.membershipTier) : "Free";
+  const workspaceTier = parsed.planLabel;
+  const tier = isMember ? personalTier : (workspaceTier ?? personalTier);
+  const planLabel = isMember && workspaceTier ? tier + " · shared " + workspaceTier : tier;
+  const wallet = isMember ? (num(summary?.totalAvailableCreditsUsd) ?? undefined) : (parsed.balanceUsd ?? num(summary?.totalAvailableCreditsUsd) ?? undefined);
+  const ownerName = typeof body?.owner?.displayName === "string" ? body.owner.displayName : undefined;
+  const note = isMember
+    ? "Uses " + (ownerName ? ownerName + "'s" : "the owner's") + " shared " + (workspaceTier ?? "workspace") + " limits."
+    : parsed.windows.length === 0
+      ? "No plan limits: this account has a wallet only."
+      : undefined;
 
   if (parsed.windows.length === 0 && wallet === undefined) {
     return failed(id, "opendesign", label, "OpenDesign returned no plan windows.");
@@ -189,11 +229,11 @@ async function readOne(bin: string, account: OpenDesignAccountOption, multiple: 
     id,
     provider: "opendesign",
     label,
-    planLabel: tier,
+    planLabel,
     windows: parsed.windows,
     balance: wallet !== undefined ? { available: wallet, unit: "usd" as const } : undefined,
-    note: parsed.windows.length === 0 ? "No plan limits: this account has a wallet only." : undefined,
-    periodEnd,
+    note,
+    periodEnd: isMember ? undefined : periodEnd,
   });
 }
 
