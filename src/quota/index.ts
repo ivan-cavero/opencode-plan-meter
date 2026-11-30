@@ -13,11 +13,26 @@ const MIN_FORCE_MS = 20_000;
 /** Last successful reading per account, shown (marked) when a later read fails or is rate-limited. */
 const lastGood = new Map<string, UsageAccount>();
 
-type Reader = (options: CollectOptions) => Promise<UsageAccount>;
+/**
+ * One entry per provider. To add a provider: write src/quota/<name>.ts, add an entry here and an
+ * icons/<icon>.svg in rune/. Nothing else in the server or the panel needs to change.
+ */
+export type ProviderDescriptor = {
+  readonly id: string;
+  readonly provider: string;
+  readonly label: string;
+  /** Alternative names accepted in the `enabled` option. */
+  readonly aliases: readonly string[];
+  /** File name (no extension) of rune/icons/<icon>.svg. */
+  readonly icon?: string;
+  /** Brand tint, `#RRGGBB`. */
+  readonly color?: string;
+  readonly read: (options: CollectOptions) => Promise<UsageAccount>;
+};
 
-const READERS: Array<{ id: string; provider: string; aliases: readonly string[]; read: Reader }> = [
-  { id: "opendesign", provider: "opendesign", aliases: ["opendesign", "open-design", "go"], read: readOpenDesign },
-  { id: "anthropic", provider: "anthropic", aliases: ["anthropic", "claude"], read: readAnthropic },
+export const PROVIDERS: readonly ProviderDescriptor[] = [
+  { id: "opendesign", provider: "opendesign", label: "OpenDesign", aliases: ["opendesign", "open-design", "go"], icon: "opendesign", read: readOpenDesign },
+  { id: "anthropic", provider: "anthropic", label: "Claude", aliases: ["anthropic", "claude"], icon: "claude", color: "#D97757", read: readAnthropic },
 ];
 
 const cache = new Map<string, { at: number; value: UsageReport }>();
@@ -32,9 +47,9 @@ const cacheKey = (options: CollectOptions) =>
   ]);
 
 const selected = (options: CollectOptions) => {
-  if (!options.enabled || options.enabled.length === 0) return READERS;
+  if (!options.enabled || options.enabled.length === 0) return PROVIDERS;
   const wanted = new Set(options.enabled.map((id) => id.toLowerCase()));
-  return READERS.filter(
+  return PROVIDERS.filter(
     (reader) => wanted.has(reader.id) || reader.aliases.some((alias) => wanted.has(alias)),
   );
 };
@@ -57,12 +72,13 @@ export async function collectUsage(options: CollectOptions = {}, force = false):
     const fresh = await Promise.all(
       selected(options).map(async (reader) => {
         try {
-          return await reader.read(options);
+          const account = await reader.read(options);
+          return prune({ ...account, icon: reader.icon, color: reader.color });
         } catch (error) {
           return {
             id: reader.id,
             provider: reader.provider,
-            label: reader.id,
+            label: reader.label,
             status: "error" as const,
             windows: [],
             note: "Read failed: " + (error as Error).message,

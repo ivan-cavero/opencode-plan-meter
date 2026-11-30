@@ -67,18 +67,13 @@ local function meter(key: string, w: any, width: number)
   })
 end
 
--- Brand marks from icons/<name>.svg, tinted per provider.
-local BRAND: { [string]: { icon: string, color: any } } = {
-  anthropic = { icon = "claude", color = ui.hex("#D97757") },
-  opendesign = { icon = "opendesign", color = "text-strong" },
-}
-
 local function card(account: any, width: number)
-  local brand = BRAND[account.provider or ""]
+  -- Icon and tint come from the server (see PROVIDERS), so a new provider needs no change here.
+  local iconColor: any = if account.color then ui.hex(account.color) else "text-strong"
   local inner = math.max(80, width - 24)
   local children = {
     ui.row({ align = "center", gap = 8 }, {
-      if brand then ui.icon(brand.icon, { size = 16, color = brand.color }) else ui.spacer({ w = 0 }),
+      if account.icon then ui.icon(account.icon, { size = 16, color = iconColor }) else ui.spacer({ w = 0 }),
       ui.text(account.label or account.id, { size = 13, weight = "semibold", color = "text-strong", grow = 1, truncate = true }),
       if account.planLabel then ui.pill({ text = account.planLabel }) else ui.spacer({ w = 0 }),
     }),
@@ -107,25 +102,32 @@ local function setup(ctx)
   local layout = ctx:GetService("Layout")
   local state = store:Memory("state", { loading = false, report = nil :: any, error = nil :: string? })
 
-  local function refresh(force: boolean)
+  local failures = 0
+
+  -- Returns true when the read worked. The server can still be starting when the window opens, so
+  -- the first failures stay quiet and are retried soon; the error only shows after three in a row.
+  local function refresh(force: boolean): boolean
     local cur = state:Get()
-    if cur.loading then return end
+    if cur.loading then return true end
     state:Set({ loading = true, report = cur.report, error = nil })
     local okCall, res = pcall(function()
       return server:RequestAsync("POST", "/api/rpc/usage/report", { input = { force = force } }, { server = "local", timeout = 60 })
     end)
     if okCall and res and res.ok and res.json and res.json.output then
+      failures = 0
       state:Set({ loading = false, report = res.json.output.report, error = nil })
-    else
-      local why = if not okCall then tostring(res) elseif res then (res.error or ("HTTP " .. tostring(res.status))) else "no answer"
-      state:Set({ loading = false, report = cur.report, error = why })
+      return true
     end
+    failures += 1
+    local why = if not okCall then tostring(res) elseif res then (res.error or ("HTTP " .. tostring(res.status))) else "no answer"
+    state:Set({ loading = false, report = cur.report, error = if failures >= 3 then why else nil })
+    return false
   end
 
   task.spawn(function()
     while true do
-      refresh(false)
-      task.wait(REFRESH_SECONDS)
+      local good = refresh(false)
+      task.wait(if good then REFRESH_SECONDS else math.min(5 * failures, 30))
     end
   end)
 
