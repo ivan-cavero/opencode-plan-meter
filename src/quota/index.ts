@@ -6,7 +6,12 @@ import { readAnthropic } from "./anthropic.ts";
 import { readOpenDesign } from "./opendesign.ts";
 import { prune } from "./types.ts";
 
-const CACHE_MS = 90_000;
+const CACHE_MS = 55_000;
+/** A manual refresh inside this window is served from cache, so button mashing never reaches a provider. */
+const MIN_FORCE_MS = 20_000;
+
+/** Last successful reading per account, shown (marked) when a later read fails or is rate-limited. */
+const lastGood = new Map<string, UsageAccount>();
 
 type Reader = (options: CollectOptions) => Promise<UsageAccount>;
 
@@ -42,11 +47,14 @@ const selected = (options: CollectOptions) => {
 export async function collectUsage(options: CollectOptions = {}, force = false): Promise<UsageReport> {
   const key = cacheKey(options);
   const cached = cache.get(key);
-  if (!force && cached && Date.now() - cached.at < CACHE_MS) return cached.value;
+  if (cached) {
+    const age = Date.now() - cached.at;
+    if (age < MIN_FORCE_MS || (!force && age < CACHE_MS)) return cached.value;
+  }
   if (inFlight) return inFlight;
 
   const run = (async () => {
-    const accounts = await Promise.all(
+    const fresh = await Promise.all(
       selected(options).map(async (reader) => {
         try {
           return await reader.read(options);
@@ -63,7 +71,17 @@ export async function collectUsage(options: CollectOptions = {}, force = false):
         }
       }),
     );
-    const warnings = accounts
+    const accounts = fresh.map((entry) => {
+      if (entry.status === "ok") {
+        lastGood.set(entry.id, entry);
+        return entry;
+      }
+      const good = lastGood.get(entry.id);
+      if (!good) return entry;
+      const at = (good.fetchedAt ?? "").slice(11, 16);
+      return { ...good, note: "Showing the " + at + " UTC reading. " + (entry.note ?? "") };
+    });
+    const warnings = fresh
       .filter((entry) => entry.status === "error")
       .map((entry) => entry.label + ": " + (entry.note ?? "read failed"));
     const report: UsageReport = prune({ fetchedAt: new Date().toISOString(), accounts, warnings });

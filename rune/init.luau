@@ -4,7 +4,7 @@
 local plugin = require("@opencode/plugin")
 local ui = require("@opencode/ui")
 
-local REFRESH_SECONDS = 120
+local REFRESH_SECONDS = 60
 
 -- Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm), so ISO instants parse in UTC.
 local function daysFromCivil(y: number, m: number, d: number): number
@@ -84,7 +84,7 @@ local function card(account: any, width: number)
     }),
   }
   local ok = account.status == "ok"
-  local statusLine = if ok then (if account.periodEnd then "Period ends " .. string.sub(account.periodEnd, 1, 10) else "Live") else (account.note or "No reading")
+  local statusLine = if ok then (if account.note then account.note elseif account.periodEnd then "Period ends " .. string.sub(account.periodEnd, 1, 10) else "Live") else (account.note or "No reading")
   table.insert(children, ui.row({ align = "center", gap = 6, mt = 2 }, {
     ui.box({ w = 7, h = 7, radius = 4, fill = if ok then "status-success" else "status-danger" }),
     ui.text(statusLine, { size = 11, color = "text-weak", grow = 1, wrap = true }),

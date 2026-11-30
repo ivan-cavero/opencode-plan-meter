@@ -7,6 +7,9 @@ import type { UsageAccount, UsageWindow } from "../../rpc.ts";
 const HOME = homedir();
 const ENDPOINT = "https://api.anthropic.com/api/oauth/usage";
 
+/** After a 429 the endpoint is left alone until this time (Retry-After, else five minutes). */
+let blockedUntil = 0;
+
 interface Credentials {
   accessToken: string;
   expiresAt: number | null;
@@ -154,6 +157,11 @@ export async function readAnthropic(options: CollectOptions): Promise<UsageAccou
     return failed(id, "anthropic", label, "The Claude OAuth token expired. Open Claude Code to refresh it, then reload.");
   }
 
+  if (Date.now() < blockedUntil) {
+    const mins = Math.max(1, Math.ceil((blockedUntil - Date.now()) / 60_000));
+    return failed(id, "anthropic", label, "Anthropic rate-limited the read; trying again in about " + mins + " min.");
+  }
+
   const read = (url: string) =>
     fetch(url, {
       headers: {
@@ -169,10 +177,14 @@ export async function readAnthropic(options: CollectOptions): Promise<UsageAccou
     // The fuller read also returns banked resets; skip_spend is the fallback when it is refused.
     let response = await read(ENDPOINT + "?cedar_ember=1");
     if (!response.ok && response.status !== 429) response = await read(ENDPOINT + "?cedar_ember=1&skip_spend=1");
+    if (response.status === 429) {
+      const wait = Number(response.headers.get("retry-after"));
+      blockedUntil = Date.now() + (Number.isFinite(wait) && wait > 0 ? Math.min(wait, 1800) : 300) * 1000;
+    }
     if (!response.ok) {
       const note =
         response.status === 429
-          ? "Anthropic rate-limited the usage read; retrying after the cache expires."
+          ? "Anthropic rate-limited the usage read; trying again in a few minutes."
           : response.status === 401
             ? "Anthropic refused the saved token. Sign in to Claude Code again."
             : "Anthropic answered " + response.status + ".";
