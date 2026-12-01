@@ -2,9 +2,13 @@ id = "usage-meter"
 name = "Subscription usage"
 version = "1.0.0"
 contract = "1.15"
-description = "Subscription allowance meters (OpenDesign, Claude) in the session side region"
+description = "Subscription allowance meters (OpenDesign, Claude): header rings and a Plans panel"
 entry = "init.luau"
 
 [[stores]]
 name = "report"
+scope = "global"
+
+[[stores]]
+name = "ring"
 scope = "global"

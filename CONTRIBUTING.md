@@ -11,7 +11,7 @@ src/quota/index.ts    Runs the readers in parallel, 90 s cache, one in-flight re
 src/quota/types.ts    Shared helpers (ok/failed builders, prune, ISO parsing)
 src/quota/<name>.ts   One reader per provider
 rune/plugin.toml      Rune plugin manifest
-rune/init.luau        The "Plans" side panel
+rune/init.luau        The "Plans" side panel and the header rings (see docs/rune-ui.md)
 rune/icons/*.svg      Provider marks, drawn with currentColor
 docs/                 Per-provider guides (docs/opendesign.md)
 scripts/              install / uninstall / add-opendesign-account (.mjs, any OS; .ps1 wrappers) and smoke test

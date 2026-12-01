@@ -1,8 +1,13 @@
 # OpenCode Plan Meter
 
 See how much of your AI subscriptions you have left without leaving **OpenCode Rune**.
-Plan Meter adds a **Plans** tab to the session side panel with one card per account: the 5-hour and weekly
-allowance, when each window resets, and the wallet balance where the provider has one.
+
+- **Header rings**: in a session's header, beside the context meter, each chosen account shows its provider logo
+  and two thin rings: the outer one is the 5-hour limit, the inner one the weekly limit. They turn amber past
+  70 % and red past 90 %.
+- **Hover card**: hovering the rings lists every account with its plan and meters. Tick the accounts you want in
+  the header; untick all to follow the account closest to its limit.
+- **Plans panel**: a **Plans** tab in the side panel with one card per account: allowance, resets and wallet.
 
 | Provider | What it shows | Where the numbers come from |
 | --- | --- | --- |
@@ -29,6 +34,22 @@ OpenCode server                              OpenCode Rune window
   calls each provider, and caches the result for about a minute, backs off when a provider rate-limits, and keeps the last good reading on screen (marked) if a later read fails.
 - **Window part** (`rune/`) is a native Rune plugin written in Luau. It only receives labels, percentages and
   reset times. No token, cookie or key ever reaches the window.
+
+## The header rings
+
+```
+[logo (o)  ]  [logo (o)  ]  (o) 65k · $2.15
+  OpenDesign    Claude        context meter
+```
+
+- Default: one account, the one with the fullest limit.
+- Pick accounts in the hover card. The choice is saved between sessions.
+- Accounts with no 5-hour or weekly limit (a Free plan, for example) appear in the card but cannot be ticked.
+- A session header exists only inside a session, so the rings do not show on a new session's start screen until
+  the first message is sent.
+- The ring's position among the header items is `RING_ORDER` at the top of `rune/init.luau`. Lower is further left.
+
+How the card is drawn and which Rune UI options were ruled out: [docs/rune-ui.md](docs/rune-ui.md).
 
 ## Requirements
 
