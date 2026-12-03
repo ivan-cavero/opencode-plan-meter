@@ -1,9 +1,9 @@
 id = "usage-meter"
 name = "Subscription usage"
-version = "1.0.0"
+version = "1.1.0"
 contract = "1.15"
 description = "Subscription allowance meters (OpenDesign, Claude): header rings and a Plans panel"
-entry = "init.luau"
+entry = "init.js"
 
 [[stores]]
 name = "report"

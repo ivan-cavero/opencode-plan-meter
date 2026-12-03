@@ -22,17 +22,17 @@ Plan Meter has two halves that live in this one repository:
 
 ```
 OpenCode server                              OpenCode Rune window
-+-------------------------------+   HTTP    +------------------------------+
-| index.ts  (server plugin)     | <-------- | rune/init.luau (Luau plugin) |
-|  RPC  usage.report            |  /api/rpc |  "Plans" side panel          |
-|  src/quota/anthropic.ts       | --------> |  polls every minute       |
-|  src/quota/opendesign.ts      |  numbers  |  Refresh, Ctrl+Shift+U       |
-+-------------------------------+   only    +------------------------------+
++-------------------------------+   HTTP    +----------------------------------+
+| index.ts  (server plugin)     | <-------- | rune/init.js (JavaScript plugin) |
+|  RPC  usage.report            |  /api/rpc |  "Plans" side panel              |
+|  src/quota/anthropic.ts       | --------> |  polls every minute              |
+|  src/quota/opendesign.ts      |  numbers  |  Refresh, Ctrl+Shift+U           |
++-------------------------------+   only    +----------------------------------+
 ```
 
 - **Server part** (`index.ts`, `rpc.ts`, `src/quota/`) runs inside the OpenCode server. It reads credentials,
   calls each provider, and caches the result for about a minute, backs off when a provider rate-limits, and keeps the last good reading on screen (marked) if a later read fails.
-- **Window part** (`rune/`) is a native Rune plugin written in Luau. It only receives labels, percentages and
+- **Window part** (`rune/`) is a native Rune plugin written in JavaScript (Psychoscript). It only receives labels, percentages and
   reset times. No token, cookie or key ever reaches the window.
 
 ## The header rings
@@ -47,14 +47,16 @@ OpenCode server                              OpenCode Rune window
 - Accounts with no 5-hour or weekly limit (a Free plan, for example) appear in the card but cannot be ticked.
 - A session header exists only inside a session, so the rings do not show on a new session's start screen until
   the first message is sent.
-- The ring's position among the header items is `RING_ORDER` at the top of `rune/init.luau`. Lower is further left.
+- The ring's position among the header items is `RING_ORDER` at the top of `rune/init.js`. Lower is further left.
 
 How the card is drawn and which Rune UI options were ruled out: [docs/rune-ui.md](docs/rune-ui.md).
 
 ## Requirements
 
-- OpenCode Rune desktop app, and Node.js 18+ for the install scripts.
+- OpenCode Rune desktop app **0.0.0-dev-527 or newer**, and Node.js 18+ for the install scripts.
 - **Windows and Linux** are supported; macOS works for OpenDesign but see the Claude note below.
+- Rune dev-527 replaced Luau with Psychoscript (CommonJS JavaScript). Version 1.1.0 of this plugin uses the new language;
+  Rune builds before dev-527 need the previous commit, which is written in Luau.
 - For Claude: Claude Code signed in, with its sign-in in `~/.claude/.credentials.json` (Windows and Linux).
   macOS Claude Code keeps it in the Keychain instead, which Plan Meter does not read yet.
 - For OpenDesign: the Open Design app installed and signed in. Plan Meter finds `vela` on your `PATH`, in

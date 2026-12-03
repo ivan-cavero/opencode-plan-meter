@@ -11,7 +11,7 @@ src/quota/index.ts    Runs the readers in parallel, 90 s cache, one in-flight re
 src/quota/types.ts    Shared helpers (ok/failed builders, prune, ISO parsing)
 src/quota/<name>.ts   One reader per provider
 rune/plugin.toml      Rune plugin manifest
-rune/init.luau        The "Plans" side panel and the header rings (see docs/rune-ui.md)
+rune/init.js          The "Plans" side panel and the header rings (see docs/rune-ui.md)
 rune/icons/*.svg      Provider marks, drawn with currentColor
 docs/                 Per-provider guides (docs/opendesign.md)
 scripts/              install / uninstall / add-opendesign-account (.mjs, any OS; .ps1 wrappers) and smoke test
@@ -38,7 +38,7 @@ You can render the panel without touching your running app, with Rune's headless
   --snap panel.png --plugin-dir ./rune
 ```
 
-The demo scene has no server, so the panel shows its error state; that still proves the Luau code loads and draws.
+The demo scene has no server, so the panel shows its error state; that still proves the JavaScript code loads and draws.
 
 ## Adding a provider
 
@@ -52,7 +52,7 @@ The demo scene has no server, so the panel shows its error state; that still pro
    - Export the pure parse function separately so it can be tested without network.
 2. Add one entry to `PROVIDERS` in `src/quota/index.ts`: `id`, `provider`, `label`, `aliases` (for the
    `enabled` option), `icon`, optional brand `color`, and `read`. The panel takes the icon and tint from the
-   server, so `rune/init.luau` does not change.
+   server, so `rune/init.js` does not change.
 3. Add the icon as `rune/icons/<icon>.svg` (single colour, `fill="currentColor"`, a `viewBox`).
 4. Document it in the README table.
 
@@ -65,7 +65,7 @@ The demo scene has no server, so the panel shows its error state; that still pro
 ## Style
 
 - TypeScript: strict mode, small pure functions, no `any` in new public types.
-- Luau: `--!strict`; render functions must not yield, so do network work in `task.spawn` or handlers.
+- Window plugin: CommonJS JavaScript (Psychoscript). Render functions must not yield, so do network work in `task.spawn` or handlers.
 - Scripts and server code must work on Windows, Linux and macOS: no hard-coded drive letters or `\\`, build paths with `node:path`, and keep per-OS paths in one place.
 - Commits: short imperative subject (`Add Gemini reader`, `Fix weekly reset parsing`).
 

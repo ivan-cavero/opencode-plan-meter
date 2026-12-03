@@ -1,0 +1,445 @@
+// Usage panel: reads the server plugin's RPC (usage.report) and draws one card per account.
+// Credentials never reach this half: the server part reads them and returns only numbers.
+const plugin = require("@opencode/plugin");
+const ui = require("@opencode/ui");
+
+const REFRESH_SECONDS = 60;
+const RING_ORDER = -100;
+
+function finite(n) {
+    return typeof n === "number" && n === n && n !== Infinity && n !== -Infinity;
+}
+
+function toNumber(value, fallback) {
+    if (finite(value)) return value;
+    if (typeof value === "string" && value !== "") {
+        const n = Number(value);
+        return finite(n) ? n : fallback;
+    }
+    return fallback;
+}
+
+function clamp(value, lo, hi) {
+    return Math.min(hi, Math.max(lo, value));
+}
+
+// Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm), so ISO instants parse in UTC.
+function daysFromCivil(y, m, d) {
+    if (m <= 2) y -= 1;
+    const era = Math.floor((y >= 0 ? y : y - 399) / 400);
+    const yoe = y - era * 400;
+    const mp = (m + 9) % 12;
+    const doy = Math.floor((153 * mp + 2) / 5) + d - 1;
+    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+    return era * 146097 + doe - 719468;
+}
+
+function parseIso(value) {
+    if (typeof value !== "string" || value.length < 19) return null;
+    if (value.charAt(4) !== "-" || value.charAt(7) !== "-" || value.charAt(10) !== "T"
+        || value.charAt(13) !== ":" || value.charAt(16) !== ":") {
+        return null;
+    }
+    const y = Number(value.slice(0, 4));
+    const mo = Number(value.slice(5, 7));
+    const d = Number(value.slice(8, 10));
+    const h = Number(value.slice(11, 13));
+    const mi = Number(value.slice(14, 16));
+    const se = Number(value.slice(17, 19));
+    if (!finite(y) || !finite(mo) || !finite(d) || !finite(h) || !finite(mi) || !finite(se)) return null;
+    return daysFromCivil(y, mo, d) * 86400 + h * 3600 + mi * 60 + se;
+}
+
+function untilText(iso, nowSeconds) {
+    const at = parseIso(iso);
+    if (at == null) return "Reset time not reported";
+    const diff = at - nowSeconds;
+    if (diff <= 0) return "Resetting now";
+    const minutes = Math.floor(diff / 60);
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor((minutes % 1440) / 60);
+    const mins = minutes % 60;
+    if (days > 0) return "Resets in " + days + "d " + hours + "h";
+    if (hours > 0) return "Resets in " + hours + "h " + mins + "m";
+    return "Resets in " + Math.max(1, mins) + "m";
+}
+
+function toneColor(used) {
+    if (used >= 90) return "status-danger";
+    if (used >= 70) return "status-warning";
+    return "status-success";
+}
+
+function money(n) {
+    if (n < -0.005) return "-$" + (-n).toFixed(2);
+    if (n < 0.005) return "$0.00";
+    return "$" + n.toFixed(2);
+}
+
+function meter(key, w, width, nowSeconds) {
+    const used = clamp(toNumber(w.usedPct, 0), 0, 100);
+    const left = Math.floor(100 - used);
+    const fillW = Math.max(0, Math.floor(width * used / 100));
+    return ui.col({ key: key, gap: 4, mt: 10 }, [
+        ui.row({ align: "center" }, [
+            ui.text(w.label != null ? w.label : "Limit", { size: 12, color: "text-weak", grow: 1, truncate: true }),
+            ui.text("{1}% left", { size: 12, weight: "semibold", tabular: true }, left),
+        ]),
+        ui.box({ w: width, h: 6, radius: 3, fill: "surface-3", clip: true }, [
+            ui.box({ w: fillW, h: 6, radius: 3, fill: toneColor(used) }),
+        ]),
+        ui.text(untilText(w.resetsAt, nowSeconds), { size: 11, color: "text-weaker" }),
+    ]);
+}
+
+function card(account, width, nowSeconds) {
+    // Icon and tint come from the server (see PROVIDERS), so a new provider needs no change here.
+    const iconColor = account.color != null ? ui.hex(account.color) : "text-strong";
+    const inner = Math.max(80, width - 24);
+    const children = [
+        ui.row({ align: "center", gap: 8 }, [
+            account.icon != null ? ui.icon(account.icon, { size: 16, color: iconColor }) : ui.spacer({ w: 0 }),
+            ui.text(account.label != null ? account.label : account.id, { size: 13, weight: "semibold", color: "text-strong", grow: 1, truncate: true }),
+            account.planLabel != null ? ui.pill({ text: account.planLabel }) : ui.spacer({ w: 0 }),
+        ]),
+    ];
+    const ok = account.status === "ok";
+    let statusLine;
+    if (ok) {
+        if (account.note != null) statusLine = account.note;
+        else if (account.periodEnd != null) statusLine = "Period ends " + String(account.periodEnd).slice(0, 10);
+        else statusLine = "Live";
+    } else {
+        statusLine = account.note != null ? account.note : "No reading";
+    }
+    children.push(ui.row({ align: "center", gap: 6, mt: 2 }, [
+        ui.box({ w: 7, h: 7, radius: 4, fill: ok ? "status-success" : "status-danger" }),
+        ui.text(statusLine, { size: 11, color: "text-weak", grow: 1, wrap: true }),
+    ]));
+    const windows = account.windows != null ? account.windows : [];
+    for (let i = 0; i < windows.length; i++) {
+        const w = windows[i];
+        const id = w.id != null ? w.id : i + 1;
+        children.push(meter(String(account.id) + ":" + String(id), w, inner, nowSeconds));
+    }
+    if (account.balance != null) {
+        children.push(ui.row({ align: "center", mt: 10 }, [
+            ui.text("Wallet", { size: 12, color: "text-weak", grow: 1 }),
+            ui.text(money(toNumber(account.balance.available, 0)), { size: 12, weight: "semibold", tabular: true }),
+        ]));
+    }
+    return ui.col({ key: "card:" + String(account.id), pad: 12, radius: 10, fill: "surface-1", border: "border-weak" }, children);
+}
+
+// The two windows the ring draws for an account: 5-hour (outer) and weekly (inner).
+function ringWindows(a) {
+    let five = null;
+    let week = null;
+    const windows = a.windows != null ? a.windows : [];
+    for (let i = 0; i < windows.length; i++) {
+        const w = windows[i];
+        if (five == null && w.shortLabel === "5h") five = w;
+        else if (week == null && w.shortLabel === "wk") week = w;
+    }
+    if (five == null && week == null) {
+        five = windows.length > 0 ? windows[0] : null;
+        week = windows.length > 1 ? windows[1] : null;
+    }
+    return [five, week];
+}
+
+function peakUsed(a) {
+    const pair = ringWindows(a);
+    return Math.max(toNumber(pair[0] != null ? pair[0].usedPct : null, 0), toNumber(pair[1] != null ? pair[1].usedPct : null, 0));
+}
+
+// Accounts that have something to draw in a ring, in report order.
+function ringAccounts(report) {
+    const out = [];
+    const accounts = report != null && report.accounts != null ? report.accounts : [];
+    for (let i = 0; i < accounts.length; i++) {
+        const a = accounts[i];
+        const pair = ringWindows(a);
+        if (pair[0] != null || pair[1] != null) out.push(a);
+    }
+    return out;
+}
+
+// The accounts the ring shows: the ones the user ticked, else (auto) the one with the fullest window.
+// The second value is true in auto mode.
+function shownAccounts(report, sel) {
+    const eligible = ringAccounts(report);
+    const ids = sel != null && sel.ids != null ? sel.ids : [];
+    if (ids.length > 0) {
+        const want = {};
+        for (let i = 0; i < ids.length; i++) want[ids[i]] = true;
+        const out = [];
+        for (let i = 0; i < eligible.length; i++) {
+            if (want[eligible[i].id]) out.push(eligible[i]);
+        }
+        if (out.length > 0) return [out, false];
+    }
+    let best = null;
+    for (let i = 0; i < eligible.length; i++) {
+        const a = eligible[i];
+        if (best == null || peakUsed(a) > peakUsed(best)) best = a;
+    }
+    return [best != null ? [best] : [], true];
+}
+
+function setup(ctx) {
+    const server = ctx.GetService("Server");
+    const store = ctx.GetService("Store");
+    const layout = ctx.GetService("Layout");
+    const system = ctx.GetService("System");
+    const state = store.Memory("state", { loading: false, report: null, error: null });
+
+    let failures = 0;
+
+    // Returns true when the read worked. The server can still be starting when the window opens, so
+    // the first failures stay quiet and are retried soon; the error only shows after three in a row.
+    async function refresh(force) {
+        const cur = state.Get();
+        if (cur.loading) return true;
+        state.Set({ loading: true, report: cur.report, error: null });
+        let okCall = true;
+        let res = null;
+        let why = "no answer";
+        try {
+            res = await server.RequestAsync("POST", "/api/rpc/usage/report", { input: { force: force } }, { server: "local", timeout: 60 });
+        } catch (err) {
+            okCall = false;
+            why = err != null && err.message != null ? err.message : String(err);
+        }
+        if (okCall && res != null && res.ok && res.json != null && res.json.output != null) {
+            failures = 0;
+            state.Set({ loading: false, report: res.json.output.report, error: null });
+            return true;
+        }
+        failures += 1;
+        if (okCall && res != null) {
+            why = res.error != null ? res.error : "HTTP " + res.status;
+        }
+        state.Set({ loading: false, report: cur.report, error: failures >= 3 ? why : null });
+        return false;
+    }
+
+    task.spawn(async () => {
+        while (true) {
+            const good = await refresh(false);
+            await task.wait(good ? REFRESH_SECONDS : Math.min(5 * failures, 30));
+        }
+    });
+
+    ctx.AddPanel({
+        id: "main",
+        title: "Plans",
+        description: "OpenDesign and Claude allowances",
+        icon: "status",
+        width: 340,
+        render: (view, props) => {
+            const s = state.Get();
+            const nowSeconds = Math.floor(system.Now() / 1000);
+            const width = Math.max(160, (props.width != null ? props.width : 340) - 24);
+            const body = [];
+            body.push(ui.row({ key: "toolbar", align: "center", gap: 8 }, [
+                ui.text(s.loading
+                    ? "Reading…"
+                    : s.report != null
+                        ? "Updated " + String(s.report.fetchedAt != null ? s.report.fetchedAt : "").slice(11, 16) + " UTC"
+                        : "Not read yet",
+                    { size: 11, color: "text-weaker", grow: 1 }),
+                ui.button({
+                    text: "Refresh", variant: "ghost", size: "small", loading: s.loading, disabled: s.loading,
+                    onPress: view.Handler(() => { refresh(true); }),
+                }),
+            ]));
+            if (s.error != null) {
+                body.push(ui.text("Could not read usage: " + s.error, { key: "err", size: 11, color: "status-danger", wrap: true }));
+            }
+            const accounts = s.report != null ? s.report.accounts : null;
+            if (accounts != null && accounts.length > 0) {
+                for (let i = 0; i < accounts.length; i++) body.push(card(accounts[i], width, nowSeconds));
+            } else if (!s.loading && s.report != null) {
+                body.push(ui.text("No accounts configured.", { key: "empty", size: 12, color: "text-weak" }));
+            } else if (s.report == null) {
+                body.push(ui.shimmer("Reading your allowances…", { key: "loading", size: 12 }));
+            }
+            return ui.col({ pad: 12, gap: 10, h: "full", scrollY: true }, body);
+        },
+    });
+
+    // Ring: for each shown account, its provider logo and two concentric arcs, outer = 5-hour, inner =
+    // weekly. By default it follows the account with the fullest window; ticking accounts in the card
+    // shows exactly those. The card is a pinned child of the ring, because popover anchors cannot
+    // target header nodes.
+    const pick = store.Value("ring", { ids: [] });
+    const hover = store.Memory("ring-ui", { open: false });
+    let overRing = false;
+    let overCard = false;
+
+    function closeSoon() {
+        task.spawn(async () => {
+            await task.wait(0.45);
+            if (!overRing && !overCard) hover.Set({ open: false });
+        });
+    }
+
+    function toggleAccount(id) {
+        const report = state.Get().report;
+        const auto = shownAccounts(report, pick.Get())[1];
+        const ids = [];
+        if (!auto) {
+            const saved = pick.Get().ids != null ? pick.Get().ids : [];
+            for (let i = 0; i < saved.length; i++) ids.push(saved[i]);
+        }
+        const at = ids.indexOf(id);
+        if (at >= 0) ids.splice(at, 1);
+        else ids.push(id);
+        pick.Set({ ids: ids });
+    }
+
+    function plansCard(view, report, up) {
+        const sel = pick.Get();
+        const pair = shownAccounts(report, sel);
+        const shown = pair[0];
+        const auto = pair[1];
+        const isShown = {};
+        for (let i = 0; i < shown.length; i++) isShown[shown[i].id] = true;
+        const body = [];
+
+        body.push(ui.text("Plan usage", { size: 12, weight: "semibold", color: "text-strong", mx: 8, mt: 2 }));
+        body.push(ui.text("Tick the accounts to show in the header", { size: 11, color: "text-weaker", mx: 8, mb: 4 }));
+
+        const autoProps = {
+            key: "pick-auto", align: "center", gap: 8, px: 8, py: 6, radius: 8, cursor: "pointer",
+            hover: "surface-hover",
+            onPress: view.Handler(() => { pick.Set({ ids: [] }); }),
+        };
+        if (auto) autoProps.fill = "surface-selected";
+        body.push(ui.row(autoProps, [
+            ui.checkbox({ text: "", checked: auto, presentation: true }),
+            ui.text("Follow the fullest limit", { size: 12, color: "text-base", grow: 1 }),
+        ]));
+
+        const accounts = report != null && report.accounts != null ? report.accounts : [];
+        for (let ai = 0; ai < accounts.length; ai++) {
+            const a = accounts[ai];
+            const brandColor = a.color != null ? ui.hex(a.color) : "icon-base";
+            const pair2 = ringWindows(a);
+            const selectable = pair2[0] != null || pair2[1] != null;
+            const checked = selectable && !auto && isShown[a.id] === true;
+            const block = [
+                ui.row({ align: "center", gap: 8 }, [
+                    selectable
+                        ? ui.checkbox({ text: "", checked: checked, presentation: true })
+                        : ui.box({ w: 14, h: 14 }),
+                    a.icon != null ? ui.icon(a.icon, { size: 14, color: brandColor }) : ui.box({ w: 14, h: 14 }),
+                    ui.text(a.label != null ? a.label : a.id, { size: 12, weight: "semibold", color: "text-strong", grow: 1, truncate: true }),
+                    a.planLabel != null ? ui.pill({ text: a.planLabel }) : ui.box({ w: 1, h: 1 }),
+                ]),
+            ];
+            const windows = a.windows != null ? a.windows : [];
+            if (windows.length === 0) {
+                block.push(ui.text(a.note != null ? a.note : "No reading", { size: 11, color: a.status === "ok" ? "text-weaker" : "status-danger", wrap: true, ml: 22, mt: 2 }));
+            }
+            for (let i = 0; i < windows.length; i++) {
+                const w = windows[i];
+                const id = w.id != null ? w.id : i + 1;
+                block.push(ui.box({ ml: 22 }, [meter("pm:" + String(a.id) + ":" + String(id), w, 246, Math.floor(system.Now() / 1000))]));
+            }
+            const rowProps = {
+                key: "pick:" + String(a.id), pad: 8, radius: 8, cursor: selectable ? "pointer" : "default",
+                onPress: view.Handler(() => { if (selectable) toggleAccount(a.id); }),
+            };
+            if (selectable) rowProps.hover = "surface-hover";
+            if (checked) rowProps.fill = "surface-selected";
+            body.push(ui.col(rowProps, block));
+        }
+
+        body.push(ui.button({
+            text: "Open Plans panel", variant: "ghost", size: "small", mt: 2,
+            onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("main"); }),
+        }));
+
+        return ui.box({ pin: up ? { bottom: 32, right: 0 } : { top: 32, right: 0 }, w: 320 }, [
+            ui.col({
+                key: "plans-card", pad: 6, gap: 2, w: 320, radius: 12, fill: "surface-1",
+                border: "border-weak", shadow: "floating",
+                onHover: view.Handler((ev) => {
+                    overCard = ev.entered === true;
+                    if (!overCard) closeSoon();
+                }),
+            }, body),
+        ]);
+    }
+
+    // One account's mark: its logo, then thin arcs like the context meter beside it.
+    function accountMark(a) {
+        const pair = ringWindows(a);
+        const five = pair[0];
+        const week = pair[1];
+        const p5 = five != null ? clamp(toNumber(five.usedPct, 0), 0, 100) : null;
+        const pw = week != null ? clamp(toNumber(week.usedPct, 0), 0, 100) : null;
+        let arcs;
+        if (p5 != null && pw != null) {
+            arcs = ui.box({ w: 18, h: 18 }, [
+                ui.progressCircle({ percentage: p5, size: 18, strokeWidth: 2, progress: toneColor(p5) }),
+                ui.box({ pin: { top: 4, left: 4 } }, [
+                    ui.progressCircle({ percentage: pw, size: 10, strokeWidth: 2, progress: toneColor(pw) }),
+                ]),
+            ]);
+        } else {
+            const only = p5 != null ? p5 : pw != null ? pw : 0;
+            arcs = ui.progressCircle({ percentage: only, size: 18, strokeWidth: 2, progress: toneColor(only) });
+        }
+        const brandColor = a.color != null ? ui.hex(a.color) : "icon-weak";
+        return ui.row({ key: "mark:" + String(a.id), align: "center", gap: 5 }, [
+            a.icon != null ? ui.icon(a.icon, { size: 13, color: brandColor }) : ui.box({ w: 1, h: 1 }),
+            arcs,
+        ]);
+    }
+
+    function ringNode(view, props, alignEnd, up) {
+        const s = state.Get();
+        const shown = shownAccounts(s.report, pick.Get())[0];
+        if (shown.length === 0) return null;
+
+        const children = [];
+        for (let i = 0; i < shown.length; i++) children.push(accountMark(shown[i]));
+        if (hover.Get().open) children.push(plansCard(view, s.report, up));
+
+        const row = ui.row({
+            key: "plan-ring", gap: 10, align: "center", px: 6, py: 4, radius: 6, cursor: "pointer",
+            hover: "surface-hover",
+            onHover: view.Handler((ev) => {
+                overRing = ev.entered === true;
+                if (overRing) hover.Set({ open: true });
+                else closeSoon();
+            }),
+            onPress: view.Handler(() => { hover.Set({ open: !hover.Get().open }); }),
+        }, children);
+        if (alignEnd) {
+            return ui.row({ key: "plan-ring-wrap", w: "full", justify: "end", px: 12 }, [row]);
+        }
+        return row;
+    }
+
+    // In the session header, beside the context meter.
+    ctx.AddSlot({ id: "ring", at: "session.header", order: RING_ORDER, render: (view, props) => ringNode(view, props, false, false) });
+
+    ctx.AddCommand({
+        id: "open",
+        title: "Open usage panel",
+        bind: "mod+shift+u",
+        suggested: true,
+        run: () => { layout.OpenPanel("main"); },
+    });
+    ctx.AddCommand({
+        id: "refresh",
+        title: "Refresh usage allowances",
+        run: () => { task.spawn(refresh, true); },
+    });
+}
+
+module.exports = plugin.defineWindow(setup);
