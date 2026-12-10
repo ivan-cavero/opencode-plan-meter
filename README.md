@@ -78,7 +78,7 @@ The script:
 1. Adds this folder to `plugins` in your global `~/.config/opencode/opencode.json` (backing it up to
    `opencode.json.bak` first), so the server part loads in every project.
 2. Links `rune/` into Rune's user plugin folder as `usage-meter`:
-   `%APPDATA%\rune-opencode\plugins` on Windows, `~/.config/rune-opencode/plugins` on Linux (`$XDG_CONFIG_HOME` is honoured),
+   `%APPDATA%\rune-opencode\plugins` on Windows, `~/.local/share/rune-opencode/plugins` on Linux (`$XDG_DATA_HOME` is honoured),
    `~/Library/Application Support/rune-opencode/plugins` on macOS. Pass `--rune-dir <dir>` if Rune uses another folder,
    and `--config-dir <dir>` for another OpenCode config folder.
 
@@ -91,7 +91,7 @@ To remove it: `node scripts/uninstall.mjs` (or `./scripts/uninstall.ps1` on Wind
 
 1. Add the absolute path of this folder to `plugins` in `~/.config/opencode/opencode.json`.
 2. Link the `rune/` folder as `usage-meter` in Rune's plugin folder:
-   `ln -s "<repo>/rune" ~/.config/rune-opencode/plugins/usage-meter` (Linux), or
+   `ln -s "<repo>/rune" ~/.local/share/rune-opencode/plugins/usage-meter` (Linux), or
    `New-Item -ItemType Junction -Path "$env:APPDATA\rune-opencode\plugins\usage-meter" -Target "<repo>\rune"` (Windows).
 
 ## Configuration

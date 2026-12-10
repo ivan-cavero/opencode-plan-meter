@@ -27,11 +27,11 @@ export function opencodeConfigDir(platform = process.platform, env = process.env
   return join(home, ".config", "opencode");
 }
 
-/** The folder OpenCode Rune scans for user plugins (the platform's per-user config dir). */
+/** The folder OpenCode Rune scans for installed plugins: its <data> dir (XDG data on Linux, not XDG config). */
 export function runePluginsDir(platform = process.platform, env = process.env, home = homedir()) {
   if (platform === "win32") return join(env.APPDATA || join(home, "AppData", "Roaming"), "rune-opencode", "plugins");
   if (platform === "darwin") return join(home, "Library", "Application Support", "rune-opencode", "plugins");
-  return join(env.XDG_CONFIG_HOME || join(home, ".config"), "rune-opencode", "plugins");
+  return join(env.XDG_DATA_HOME || join(home, ".local", "share"), "rune-opencode", "plugins");
 }
 
 /** Where the Open Design app puts `vela`; the first existing path wins. Linux paths are best guesses. */
