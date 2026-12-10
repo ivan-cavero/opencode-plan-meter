@@ -76,6 +76,14 @@ function money(n) {
     return "$" + n.toFixed(2);
 }
 
+// Credits are not money: group thousands, keep at most one decimal ("12,842.4").
+function fmtCredits(n) {
+    const parts = Math.abs(n).toFixed(1).split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const body = parts[1] === "0" ? parts[0] : parts.join(".");
+    return n < 0 ? "-" + body : body;
+}
+
 function meter(key, w, width, nowSeconds) {
     const used = clamp(toNumber(w.usedPct, 0), 0, 100);
     const left = Math.floor(100 - used);
@@ -123,9 +131,16 @@ function card(account, width, nowSeconds) {
         children.push(meter(String(account.id) + ":" + String(id), w, inner, nowSeconds));
     }
     if (account.balance != null) {
+        const bal = account.balance;
+        const isCredits = bal.unit === "credits";
+        const avail = toNumber(bal.available, 0);
+        // Credits read as "left / allowance credits"; money keeps the wallet format it had.
+        const balValue = isCredits
+            ? fmtCredits(avail) + (bal.limit != null ? " / " + fmtCredits(toNumber(bal.limit, avail)) : "") + " credits"
+            : money(avail);
         children.push(ui.row({ align: "center", mt: 10 }, [
-            ui.text("Wallet", { size: 12, color: "text-weak", grow: 1 }),
-            ui.text(money(toNumber(account.balance.available, 0)), { size: 12, weight: "semibold", tabular: true }),
+            ui.text(isCredits ? "Credits left" : "Wallet", { size: 12, color: "text-weak", grow: 1 }),
+            ui.text(balValue, { size: 12, weight: "semibold", tabular: true }),
         ]));
     }
     return ui.col({ key: "card:" + String(account.id), pad: 12, radius: 10, fill: "surface-1", border: "border-weak" }, children);
@@ -234,7 +249,7 @@ function setup(ctx) {
     ctx.AddPanel({
         id: "main",
         title: "Plans",
-        description: "OpenDesign and Claude allowances",
+        description: "OpenDesign, Claude and NaN allowances",
         icon: "status",
         width: 340,
         render: (view, props) => {

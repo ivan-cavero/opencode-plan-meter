@@ -10,6 +10,19 @@ export type OpenDesignAccountOption = {
   readonly workspaceId?: string;
 };
 
+export type NanAccountOption = {
+  /** Stable id, unique across accounts. */
+  readonly id: string;
+  /** Card title; defaults to "NaN", or "NaN · <id>" when there are several. */
+  readonly label?: string;
+  /** Name of the environment variable holding this account's key, e.g. "NAN_API_KEY_WORK". */
+  readonly apiKeyEnv?: string;
+  /** File holding this account's key on its own line (mode 0600 recommended). A leading ~ is expanded. */
+  readonly keyFile?: string;
+  /** API base for this account; for the Helmcode enterprise service, "https://api.helmcode.com/v1". */
+  readonly apiBase?: string;
+};
+
 export type CollectOptions = {
   /** Claude Code config directory; defaults to ~/.claude. */
   readonly anthropicConfigDir?: string;
@@ -19,6 +32,10 @@ export type CollectOptions = {
   readonly workspaceId?: string;
   /** OpenDesign accounts, each with its own Vela session folder. One default account when omitted. */
   readonly opendesignAccounts?: readonly OpenDesignAccountOption[];
+  /** NaN accounts, one API key each. One NAN_API_KEY account when omitted. */
+  readonly nanAccounts?: readonly NanAccountOption[];
+  /** API base for every NaN account; a per-account apiBase wins. Defaults to https://api.nan.builders/v1. */
+  readonly nanApiBase?: string;
   /** Provider ids to read; all when omitted. */
   readonly enabled?: readonly string[];
 };

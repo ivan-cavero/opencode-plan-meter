@@ -1,9 +1,9 @@
 {
   "name": "opencode-plan-meter",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Subscription allowance meters (OpenDesign, Claude) as a side panel in OpenCode Rune",
+  "description": "Subscription allowance meters (OpenDesign, Claude, NaN) as a side panel in OpenCode Rune",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -18,7 +18,8 @@
     "smoke": "node scripts/smoke.ts",
     "plugin:install": "node scripts/install.mjs",
     "plugin:uninstall": "node scripts/uninstall.mjs",
-    "plugin:add-opendesign": "node scripts/add-opendesign-account.mjs"
+    "plugin:add-opendesign": "node scripts/add-opendesign-account.mjs",
+    "plugin:add-nan": "node scripts/add-nan-account.mjs"
   },
   "devDependencies": {
     "@opencode/plugin": "2.4.2",

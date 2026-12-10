@@ -14,7 +14,7 @@ rune/plugin.toml      Rune plugin manifest
 rune/init.js          The "Plans" side panel and the header rings (see docs/rune-ui.md)
 rune/icons/*.svg      Provider marks, drawn with currentColor
 docs/                 Per-provider guides (docs/opendesign.md)
-scripts/              install / uninstall / add-opendesign-account (.mjs, any OS; .ps1 wrappers) and smoke test
+scripts/              install / uninstall / add-opendesign-account / add-nan-account (.mjs, any OS; .ps1 wrappers) and smoke test
 ```
 
 ## Local loop

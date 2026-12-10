@@ -13,6 +13,7 @@ See how much of your AI subscriptions you have left without leaving **OpenCode R
 | --- | --- | --- |
 | **OpenDesign** (Free, Go, Pro...) | Plan, 5-hour and weekly limits, wallet, billing period end. Several accounts, one card each | Open Design's billing API with the session saved by its `vela` CLI. See [docs/opendesign.md](docs/opendesign.md) |
 | **Claude** (Pro / Max) | 5-hour session and weekly limits (plus per-model weekly limits when present) | Anthropic's OAuth usage endpoint, using Claude Code's saved sign-in |
+| **NaN Builders** (Inference, Premium...) | Billing-period credits: used of the allowance, credits left, period end. Several keys, one card each | `GET /v1/usage` with each account's member API key. See [docs/nan.md](docs/nan.md) |
 
 Every percentage comes from the provider itself; nothing is estimated from local token counts.
 
@@ -27,6 +28,7 @@ OpenCode server                              OpenCode Rune window
 |  RPC  usage.report            |  /api/rpc |  "Plans" side panel              |
 |  src/quota/anthropic.ts       | --------> |  polls every minute              |
 |  src/quota/opendesign.ts      |  numbers  |  Refresh, Ctrl+Shift+U           |
+|  src/quota/nan.ts             |           |                                  |
 +-------------------------------+   only    +----------------------------------+
 ```
 
@@ -62,6 +64,8 @@ How the card is drawn and which Rune UI options were ruled out: [docs/rune-ui.md
 - For OpenDesign: the Open Design app installed and signed in. Plan Meter finds `vela` on your `PATH`, in
   `VELA_BIN`, or in the app's install folder; on Linux and macOS that folder is a best guess, so set `velaPath`
   if it is not found.
+- For NaN: a NaN member API key per account, kept in an environment variable or a key file (see
+  [docs/nan.md](docs/nan.md)). No NaN account is needed to use the other providers.
 
 ## Install
 
@@ -108,14 +112,16 @@ Options go in the plugin entry of `opencode.json`; all are optional.
         "anthropicConfigDir": "C:\\Users\\me\\.claude",  // Claude Code config dir (default: ~/.claude)
         "velaPath": "C:\\...\\vela.exe",               // Open Design CLI (default: auto-detected)
         "workspaceId": "...",                         // OpenDesign workspace (default: discovered)
-        "opendesignAccounts": []                      // see docs/opendesign.md
+        "opendesignAccounts": [],                     // see docs/opendesign.md
+        "nanAccounts": []                            // see docs/nan.md
       }
     }
   ]
 }
 ```
 
-The `VELA_BIN` and `CLAUDE_CONFIG_DIR` environment variables are honoured as well.
+The `VELA_BIN` and `CLAUDE_CONFIG_DIR` environment variables are honoured as well; for NaN,
+`NAN_API_KEY` (the default account) and `NAN_API_BASE`.
 
 ## Several OpenDesign accounts
 
@@ -128,6 +134,18 @@ node scripts/add-opendesign-account.mjs --id work --label "OpenDesign work"
 The plan on each card (Free, Go, Pro...) comes from that account's own billing data. Accounts that share one
 workspace share its limits. Details, options and how it works: [docs/opendesign.md](docs/opendesign.md).
 
+## Several NaN accounts
+
+Each NaN membership has its own API key, allowance and billing period, so each key gets its own card:
+
+```sh
+node scripts/add-nan-account.mjs --id work --label "NaN work" --file ~/.plan-meter/nan-work.key
+node scripts/add-nan-account.mjs --id study --env NAN_API_KEY_STUDY
+```
+
+Keys are read from the named environment variable or key file; there is no inline-key option, so no
+live key sits in `opencode.json`. Details, options and how it works: [docs/nan.md](docs/nan.md).
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -136,6 +154,7 @@ workspace share its limits. Details, options and how it works: [docs/opendesign.
 | "Could not read usage" in red | The server part is not loaded: `opencode plugin list` must show `usage-panel`. |
 | Claude card says the token expired | Open Claude Code once; it refreshes its own sign-in. Plan Meter never refreshes tokens itself. |
 | OpenDesign card says not signed in | Run `vela login` or sign in from the Open Design app. |
+| NaN card says the key was refused | Generate a fresh member key at cloud.nan.builders and update that account's key file or environment variable. |
 
 Check the readers from a terminal without OpenCode: `npm install` then `node scripts/smoke.ts` (Node 24, or `bun scripts/smoke.ts`). It prints labels and
 percentages only.
@@ -146,6 +165,8 @@ percentages only.
 - `vela` runs with an argument vector and no shell. For OpenDesign the saved session key is also used on the
   server to call the billing API; it never leaves the server process.
 - Extra OpenDesign accounts live in `~/.plan-meter/*` and hold live keys: do not share or commit them.
+- NaN keys are read from the environment variable or key file each NaN account names; keep NaN key files
+  mode `0600` and out of any shared folder. There is no inline-key option in `opencode.json`.
 - The window half receives numbers and labels only, validated by the RPC schema in `rpc.ts`.
 - Please report security issues privately with GitHub's *Report a vulnerability* button, not in a public issue.
 
@@ -156,5 +177,5 @@ Pull requests are welcome, especially new providers (OpenCode Go, Codex, Gemini.
 
 ## License
 
-[MIT](LICENSE). Claude and Anthropic are trademarks of Anthropic, PBC; Open Design is a trademark of its owner.
+[MIT](LICENSE). Claude and Anthropic are trademarks of Anthropic, PBC; Open Design is a trademark of its owner; NaN is a trademark of Helmcode.
 Their logos only identify each account card. This project is not affiliated with either company.

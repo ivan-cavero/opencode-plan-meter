@@ -26,6 +26,18 @@ export default Plugin.define({
               workspaceId: typeof entry.workspaceId === "string" ? entry.workspaceId : undefined,
             }))
         : undefined,
+      nanAccounts: Array.isArray(options.nanAccounts)
+        ? (options.nanAccounts as Array<Record<string, unknown>>)
+            .filter((entry) => typeof entry?.id === "string" && entry.id !== "")
+            .map((entry) => ({
+              id: String(entry.id),
+              label: typeof entry.label === "string" ? entry.label : undefined,
+              apiKeyEnv: typeof entry.apiKeyEnv === "string" ? entry.apiKeyEnv : undefined,
+              keyFile: typeof entry.keyFile === "string" ? entry.keyFile : undefined,
+              apiBase: typeof entry.apiBase === "string" ? entry.apiBase : undefined,
+            }))
+        : undefined,
+      nanApiBase: typeof options.nanApiBase === "string" ? options.nanApiBase : undefined,
       enabled: Array.isArray(options.enabled) ? (options.enabled as string[]) : undefined,
     };
 
