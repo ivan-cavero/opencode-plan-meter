@@ -23,9 +23,41 @@ export type NanAccountOption = {
   readonly apiBase?: string;
 };
 
+/** One ChatGPT account: a card of its own, pointed at its own sign-in (see docs/chatgpt.md). */
+export type ChatgptAccountOption = {
+  /** Stable id, unique across accounts. The card id is "chatgpt" for id "chatgpt", else "chatgpt-<id>". */
+  readonly id: string;
+  /** Card title; defaults to "ChatGPT", or "ChatGPT · <id>" when there are several accounts. */
+  readonly label?: string;
+  /** This account is OpenCode's active `openai` connection, resolved in memory by the server. */
+  readonly useOpencode?: boolean;
+  /** Codex config dir holding this account's auth.json (its own CODEX_HOME, from its own codex login). A leading ~ is expanded. */
+  readonly codexDir?: string;
+  /** Explicit auth.json file for this account; wins over codexDir. A leading ~ is expanded. */
+  readonly authFile?: string;
+};
+
+/** A ChatGPT OAuth credential, reduced to what a usage read needs. Refresh tokens never travel this far. */
+export type ChatgptCredential = {
+  readonly accessToken: string;
+  /** ChatGPT account id for the `ChatGPT-Account-Id` header, when the source states one. */
+  readonly accountId?: string;
+  /** Access-token expiry in milliseconds since the epoch, when known. */
+  readonly expiresAt?: number;
+};
+
 export type CollectOptions = {
   /** Claude Code config directory; defaults to ~/.claude. */
   readonly anthropicConfigDir?: string;
+  /** Codex CLI config directory (holds auth.json); defaults to $CODEX_HOME or ~/.codex. */
+  readonly codexConfigDir?: string;
+  /**
+   * The server's own ChatGPT sign-in, supplied by index.ts from OpenCode's active `openai` connection.
+   * When it yields no credential, the ChatGPT reader falls back to the Codex/OpenCode files.
+   */
+  readonly resolveChatgptCredential?: () => Promise<ChatgptCredential | undefined>;
+  /** ChatGPT accounts, each with its own sign-in source. One default account when omitted. */
+  readonly chatgptAccounts?: readonly ChatgptAccountOption[];
   /** The Vela CLI bundled with Open Design; discovered when omitted. */
   readonly velaPath?: string;
   /** OpenDesign workspace id; discovered from the CLI session when omitted. */

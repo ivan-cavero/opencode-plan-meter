@@ -249,7 +249,7 @@ function setup(ctx) {
     ctx.AddPanel({
         id: "main",
         title: "Plans",
-        description: "OpenDesign, Claude and NaN allowances",
+        description: "OpenDesign, Claude, NaN and ChatGPT allowances",
         icon: "status",
         width: 340,
         render: (view, props) => {

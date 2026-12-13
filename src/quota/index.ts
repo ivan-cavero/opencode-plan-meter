@@ -5,6 +5,7 @@ export type { CollectOptions };
 import { readAnthropic } from "./anthropic.ts";
 import { readOpenDesign } from "./opendesign.ts";
 import { readNan } from "./nan.ts";
+import { readChatgpt } from "./chatgpt.ts";
 import { prune } from "./types.ts";
 
 const CACHE_MS = 55_000;
@@ -35,6 +36,7 @@ export const PROVIDERS: readonly ProviderDescriptor[] = [
   { id: "opendesign", provider: "opendesign", label: "OpenDesign", aliases: ["opendesign", "open-design", "go"], icon: "opendesign", read: readOpenDesign },
   { id: "anthropic", provider: "anthropic", label: "Claude", aliases: ["anthropic", "claude"], icon: "claude", color: "#D97757", read: readAnthropic },
   { id: "nan", provider: "nan", label: "NaN", aliases: ["nan", "nan-builders"], icon: "nan", color: "#7D39EB", read: readNan },
+  { id: "chatgpt", provider: "chatgpt", label: "ChatGPT", aliases: ["chatgpt", "codex", "openai"], icon: "chatgpt", color: "#10A37F", read: readChatgpt },
 ];
 
 const cache = new Map<string, { at: number; value: UsageReport }>();
@@ -45,6 +47,8 @@ const cacheKey = (options: CollectOptions) =>
     options.velaPath ?? "",
     options.workspaceId ?? "",
     options.anthropicConfigDir ?? "",
+    options.codexConfigDir ?? "",
+    options.chatgptAccounts ?? [],
     options.opendesignAccounts ?? [],
     options.nanAccounts ?? [],
     options.nanApiBase ?? "",
