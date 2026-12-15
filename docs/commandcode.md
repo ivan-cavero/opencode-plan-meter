@@ -9,6 +9,7 @@ Code: [`src/quota/commandcode.ts`](../src/quota/commandcode.ts). Icon: `rune/ico
 | --- | --- |
 | Plan pill (`Go`, `GOAT`, `Pro`, `Provider`, `Max`, `Ultra`, `Teams Pro`) | `data.planId` from `/alpha/billing/subscriptions` |
 | 5-hour and weekly meters, with reset countdowns | `windowLimits.fiveHour` / `windowLimits.weekly` from `/alpha/billing/credits` |
+| Monthly credits meter, resetting at period end | Used/remaining against the plan's monthly credit cap (`max(cap, monthlyCredits) + purchasedCredits + freeCredits`), matching the Command Code CLI's usage view |
 | Wallet (USD) | Remaining credits: `monthlyCredits + purchasedCredits + freeCredits` |
 | Period end | `data.currentPeriodEnd` from `/alpha/billing/subscriptions` |
 

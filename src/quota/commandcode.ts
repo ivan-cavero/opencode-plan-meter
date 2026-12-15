@@ -145,17 +145,21 @@ export function parseCommandCodeUsage(input: CommandCodeUsageInput): CommandCode
   const free = num(credits.freeCredits);
   const hasCredits = monthly !== null || purchased !== null || free !== null;
 
+  const planId = typeof subscription.planId === "string" ? subscription.planId : typeof credits.planId === "string" ? credits.planId : "";
+  const planLabel = planLabelFor(planId);
+  const periodEnd = toIsoInstant(subscription.currentPeriodEnd);
+  const periodStartMs = Date.parse(String(subscription.currentPeriodStart ?? ""));
+  const periodEndMs = Date.parse(String(subscription.currentPeriodEnd ?? ""));
+  const periodSeconds =
+    Number.isFinite(periodStartMs) && Number.isFinite(periodEndMs) && periodEndMs > periodStartMs
+      ? Math.round((periodEndMs - periodStartMs) / 1000)
+      : undefined;
+
   let balance: UsageBalance | undefined;
   if (hasCredits) {
     const monthlyLeft = Math.max(0, monthly ?? 0);
     const extraLeft = Math.max(0, purchased ?? 0) + Math.max(0, free ?? 0);
     const remaining = monthlyLeft + extraLeft;
-    const planId =
-      typeof subscription.planId === "string" && subscription.planId.trim() !== ""
-        ? subscription.planId.trim()
-        : typeof credits.planId === "string"
-          ? credits.planId.trim()
-          : "";
     const cap = planId ? PLAN_CREDITS[planKey(planId)] : undefined;
     const periodSpend = num(input.summary?.totalCost);
     const pool =
@@ -169,11 +173,17 @@ export function parseCommandCodeUsage(input: CommandCodeUsageInput): CommandCode
       unit: "usd" as const,
       ...(pool !== undefined && pool > 0 ? { limit: pool } : {}),
     };
+    if (pool !== undefined && pool > 0) {
+      windows.push({
+        id: "monthly",
+        label: "Monthly credits",
+        shortLabel: "mo",
+        usedPct: clampPct(Math.max(0, pool - remaining), pool),
+        ...(periodEnd ? { resetsAt: periodEnd } : {}),
+        ...(periodSeconds !== undefined ? { durationSeconds: periodSeconds } : {}),
+      });
+    }
   }
-
-  const planId = typeof subscription.planId === "string" ? subscription.planId : typeof credits.planId === "string" ? credits.planId : "";
-  const planLabel = planLabelFor(planId);
-  const periodEnd = toIsoInstant(subscription.currentPeriodEnd);
 
   return {
     windows,
