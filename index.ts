@@ -56,6 +56,17 @@ export default Plugin.define({
               apiBase: typeof entry.apiBase === "string" ? entry.apiBase : undefined,
             }))
         : undefined,
+      commandcodeAccounts: Array.isArray(options.commandcodeAccounts)
+        ? (options.commandcodeAccounts as Array<Record<string, unknown>>)
+            .filter((entry) => typeof entry?.id === "string" && entry.id !== "")
+            .map((entry) => ({
+              id: String(entry.id),
+              label: typeof entry.label === "string" ? entry.label : undefined,
+              apiKeyEnv: typeof entry.apiKeyEnv === "string" ? entry.apiKeyEnv : undefined,
+              keyFile: typeof entry.keyFile === "string" ? entry.keyFile : undefined,
+              authFile: typeof entry.authFile === "string" ? entry.authFile : undefined,
+            }))
+        : undefined,
       chatgptAccounts: Array.isArray(options.chatgptAccounts)
         ? (options.chatgptAccounts as Array<Record<string, unknown>>)
             .filter((entry) => typeof entry?.id === "string" && entry.id !== "")

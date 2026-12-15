@@ -15,6 +15,7 @@ See how much of your AI subscriptions you have left without leaving **OpenCode R
 | **Claude** (Pro / Max) | 5-hour session and weekly limits (plus per-model weekly limits when present) | Anthropic's OAuth usage endpoint, using Claude Code's saved sign-in |
 | **ChatGPT** (Plus, Pro...) | 5-hour and weekly Codex limits (plus extra windows when present) and credits | ChatGPT's usage endpoint with your Codex sign-in or a compatible OpenCode OpenAI connection. See [docs/chatgpt.md](docs/chatgpt.md) |
 | **NaN Builders** (Inference, Premium...) | Billing-period credits: used of the allowance, credits left, period end. Several keys, one card each | `GET /v1/usage` with each account's member API key. See [docs/nan.md](docs/nan.md) |
+| **Command Code** (Go, GOAT, Pro, Max...) | Plan, 5-hour and weekly limits, credits/wallet left, billing period end. Several accounts, one card each | Command Code's billing API (`/alpha/billing/credits`, `/alpha/billing/subscriptions`) with your `cmd login` sign-in or API key. See [docs/commandcode.md](docs/commandcode.md) |
 
 Every percentage comes from the provider itself; nothing is estimated from local token counts.
 
@@ -31,6 +32,7 @@ OpenCode server                              OpenCode Rune window
 |  src/quota/opendesign.ts      |  numbers  |  Refresh, Ctrl+Shift+U           |
 |  src/quota/nan.ts             |           |                                  |
 |  src/quota/chatgpt.ts       |           |                                  |
+|  src/quota/commandcode.ts   |           |                                  |
 +-------------------------------+   only    +----------------------------------+
 ```
 
@@ -68,6 +70,7 @@ How the card is drawn and which Rune UI options were ruled out: [docs/rune-ui.md
   if it is not found.
 - For NaN: a NaN member API key per account, kept in an environment variable or a key file (see
   [docs/nan.md](docs/nan.md)). No NaN account is needed to use the other providers.
+- For Command Code: `cmd login` once (creates `~/.commandcode/auth.json`), or `COMMAND_CODE_API_KEY` in the server environment (see [docs/commandcode.md](docs/commandcode.md)).
 - For ChatGPT: a compatible ChatGPT sign-in — `codex login` once (creates `~/.codex/auth.json`), or OpenCode
   connected with the legacy Codex browser/device login. The `chatgpt-token-sharing` login is rejected by
   ChatGPT's usage endpoint. See [docs/chatgpt.md](docs/chatgpt.md).
@@ -113,14 +116,15 @@ Options go in the plugin entry of `opencode.json`; all are optional.
     {
       "package": "C:\\path\\to\\opencode-plan-meter",
       "options": {
-        "enabled": ["claude", "opendesign", "chatgpt"],          // readers to run (default: all)
+        "enabled": ["claude", "opendesign", "chatgpt", "commandcode"], // readers to run (default: all)
         "anthropicConfigDir": "C:\\Users\\me\\.claude",  // Claude Code config dir (default: ~/.claude)
         "codexConfigDir": "C:\\Users\\me\\.codex",      // Codex config dir (default: ~/.codex, or $CODEX_HOME)
         "chatgptAccounts": [],                    // see docs/chatgpt.md
         "velaPath": "C:\\...\\vela.exe",               // Open Design CLI (default: auto-detected)
         "workspaceId": "...",                         // OpenDesign workspace (default: discovered)
         "opendesignAccounts": [],                     // see docs/opendesign.md
-        "nanAccounts": []                            // see docs/nan.md
+        "nanAccounts": [],                           // see docs/nan.md
+        "commandcodeAccounts": []                    // see docs/commandcode.md
       }
     }
   ]
@@ -128,7 +132,8 @@ Options go in the plugin entry of `opencode.json`; all are optional.
 ```
 
 The `VELA_BIN`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME` environment variables are honoured as well; for NaN,
-`NAN_API_KEY` (the default account) and `NAN_API_BASE`.
+`NAN_API_KEY` (the default account) and `NAN_API_BASE`; for Command Code, `COMMAND_CODE_API_KEY` (the
+default account) or the CLI's `~/.commandcode/auth.json`.
 
 ## Several OpenDesign accounts
 
@@ -178,6 +183,7 @@ With no `chatgptAccounts` there is one default ChatGPT card. How to sign each ac
 | Claude card says the token expired | Open Claude Code once; it refreshes its own sign-in. Plan Meter never refreshes tokens itself. |
 | ChatGPT card says the sign-in was refused for usage | Your OpenCode connection uses the `chatgpt-token-sharing` login, whose tokens the usage endpoint rejects. Run `codex login` once, or reconnect OpenAI in OpenCode with the legacy Codex browser/device login. |
 | OpenDesign card says not signed in | Run `vela login` or sign in from the Open Design app. |
+| Command Code card says the key is missing or refused | Run `cmd login` (or `cmd logout` then `cmd login`) to refresh `~/.commandcode/auth.json`, or set `COMMAND_CODE_API_KEY`. |
 | NaN card says the key was refused | Generate a fresh member key at cloud.nan.builders and update that account's key file or environment variable. |
 
 Check the readers from a terminal without OpenCode: `npm install` then `node scripts/smoke.ts` (Node 24, or `bun scripts/smoke.ts`). It prints labels and
