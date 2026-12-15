@@ -3,7 +3,7 @@
   "version": "1.3.0",
   "private": true,
   "type": "module",
-  "description": "Subscription allowance meters (OpenDesign, Claude, NaN, ChatGPT) as a side panel in OpenCode Rune",
+  "description": "Subscription allowance meters (OpenDesign, Claude, NaN, ChatGPT, Command Code) as a side panel in OpenCode Rune",
   "license": "MIT",
   "repository": {
     "type": "git",

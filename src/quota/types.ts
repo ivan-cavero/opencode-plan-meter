@@ -23,6 +23,20 @@ export type NanAccountOption = {
   readonly apiBase?: string;
 };
 
+/** One Command Code account: a card of its own, pointed at its own CLI sign-in or key (see docs/commandcode.md). */
+export type CommandCodeAccountOption = {
+  /** Stable id, unique across accounts. */
+  readonly id: string;
+  /** Card title; defaults to "Command Code", or "Command Code · <id>" when there are several. */
+  readonly label?: string;
+  /** Name of the environment variable holding this account's API key. */
+  readonly apiKeyEnv?: string;
+  /** File holding this account's key on its own line. A leading ~ is expanded. */
+  readonly keyFile?: string;
+  /** Command Code CLI auth.json for this account. A leading ~ is expanded. Defaults to ~/.commandcode/auth.json. */
+  readonly authFile?: string;
+};
+
 /** One ChatGPT account: a card of its own, pointed at its own sign-in (see docs/chatgpt.md). */
 export type ChatgptAccountOption = {
   /** Stable id, unique across accounts. The card id is "chatgpt" for id "chatgpt", else "chatgpt-<id>". */
@@ -66,6 +80,8 @@ export type CollectOptions = {
   readonly opendesignAccounts?: readonly OpenDesignAccountOption[];
   /** NaN accounts, one API key each. One NAN_API_KEY account when omitted. */
   readonly nanAccounts?: readonly NanAccountOption[];
+  /** Command Code accounts, one API key each. One default account when omitted. */
+  readonly commandcodeAccounts?: readonly CommandCodeAccountOption[];
   /** API base for every NaN account; a per-account apiBase wins. Defaults to https://api.nan.builders/v1. */
   readonly nanApiBase?: string;
   /** Provider ids to read; all when omitted. */
