@@ -6,8 +6,11 @@ OpenCode Desktop (the app used to be called OpenCode Rune; the plugin still live
 - **Header rings**: in a session's header, beside the context meter, each chosen account shows its provider logo
   and two thin rings: the outer one is the 5-hour limit, the inner one the weekly limit. They turn amber past
   70 % and red past 90 %.
-- **Hover card**: hovering the rings lists every account with its plan and meters. Tick the accounts you want in
-  the header; untick all to follow the account closest to its limit.
+- **Hover card**: hovering the rings lists the accounts that have a 5-hour or weekly limit, with their plan and
+  meters. It scrolls inside the card past a fixed height, so a long list never runs off the bottom of the panel.
+  Wallet-only accounts and providers that are not set up have nothing to draw in the header, so they appear only
+  in the Plans panel (with the reason). Tick the accounts you want in the header; untick all to follow the account
+  closest to its limit.
 - **Plans panel**: a **Plans** tab in the side panel with one card per account: allowance, resets and wallet.
 
 | Provider | What it shows | Where the numbers come from |

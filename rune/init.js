@@ -5,6 +5,8 @@ const ui = require("@opencode/ui");
 
 const REFRESH_SECONDS = 60;
 const RING_ORDER = -100;
+// The header card stops growing here and scrolls instead, so a long account list never runs off screen.
+const CARD_MAX_H = 340;
 
 function finite(n) {
     return typeof n === "number" && n === n && n !== Infinity && n !== -Infinity;
@@ -314,6 +316,10 @@ function setup(ctx) {
         pick.Set({ ids: ids });
     }
 
+    // The header picker. It lists only accounts that have a 5-hour or weekly window: a wallet-only
+    // account and a provider that is not set up have nothing to draw in the header, so they are not
+    // offered here. The Plans panel still shows every account with its note. Past CARD_MAX_H the list
+    // scrolls, so a long list never runs off the bottom of the window.
     function plansCard(view, report, up) {
         const sel = pick.Get();
         const pair = shownAccounts(report, sel);
@@ -321,10 +327,6 @@ function setup(ctx) {
         const auto = pair[1];
         const isShown = {};
         for (let i = 0; i < shown.length; i++) isShown[shown[i].id] = true;
-        const body = [];
-
-        body.push(ui.text("Plan usage", { size: 12, weight: "semibold", color: "text-strong", mx: 8, mt: 2 }));
-        body.push(ui.text("Tick the accounts to show in the header", { size: 11, color: "text-weaker", mx: 8, mb: 4 }));
 
         const autoProps = {
             key: "pick-auto", align: "center", gap: 8, px: 8, py: 6, radius: 8, cursor: "pointer",
@@ -332,50 +334,39 @@ function setup(ctx) {
             onPress: view.Handler(() => { pick.Set({ ids: [] }); }),
         };
         if (auto) autoProps.fill = "surface-selected";
-        body.push(ui.row(autoProps, [
-            ui.checkbox({ text: "", checked: auto, presentation: true }),
-            ui.text("Follow the fullest limit", { size: 12, color: "text-base", grow: 1 }),
-        ]));
 
-        const accounts = report != null && report.accounts != null ? report.accounts : [];
+        const rows = [];
+        const accounts = ringAccounts(report);
         for (let ai = 0; ai < accounts.length; ai++) {
             const a = accounts[ai];
             const brandColor = a.color != null ? ui.hex(a.color) : "icon-base";
-            const pair2 = ringWindows(a);
-            const selectable = pair2[0] != null || pair2[1] != null;
-            const checked = selectable && !auto && isShown[a.id] === true;
+            const checked = !auto && isShown[a.id] === true;
             const block = [
                 ui.row({ align: "center", gap: 8 }, [
-                    selectable
-                        ? ui.checkbox({ text: "", checked: checked, presentation: true })
-                        : ui.box({ w: 14, h: 14 }),
+                    ui.checkbox({ text: "", checked: checked, presentation: true }),
                     a.icon != null ? ui.icon(a.icon, { size: 14, color: brandColor }) : ui.box({ w: 14, h: 14 }),
                     ui.text(a.label != null ? a.label : a.id, { size: 12, weight: "semibold", color: "text-strong", grow: 1, truncate: true }),
                     a.planLabel != null ? ui.pill({ text: a.planLabel }) : ui.box({ w: 1, h: 1 }),
                 ]),
             ];
             const windows = a.windows != null ? a.windows : [];
-            if (windows.length === 0) {
-                block.push(ui.text(a.note != null ? a.note : "No reading", { size: 11, color: a.status === "ok" ? "text-weaker" : "status-danger", wrap: true, ml: 22, mt: 2 }));
-            }
             for (let i = 0; i < windows.length; i++) {
                 const w = windows[i];
                 const id = w.id != null ? w.id : i + 1;
                 block.push(ui.box({ ml: 22 }, [meter("pm:" + String(a.id) + ":" + String(id), w, 246, Math.floor(system.Now() / 1000))]));
             }
             const rowProps = {
-                key: "pick:" + String(a.id), pad: 8, radius: 8, cursor: selectable ? "pointer" : "default",
-                onPress: view.Handler(() => { if (selectable) toggleAccount(a.id); }),
+                key: "pick:" + String(a.id), pad: 8, radius: 8, cursor: "pointer",
+                hover: "surface-hover",
+                onPress: view.Handler(() => { toggleAccount(a.id); }),
             };
-            if (selectable) rowProps.hover = "surface-hover";
             if (checked) rowProps.fill = "surface-selected";
-            body.push(ui.col(rowProps, block));
+            rows.push(ui.col(rowProps, block));
         }
 
-        body.push(ui.button({
-            text: "Open Plans panel", variant: "ghost", size: "small", mt: 2,
-            onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("main"); }),
-        }));
+        const list = rows.length > 0
+            ? ui.col({ key: "plans-card-list", gap: 2, scrollY: true, maxH: CARD_MAX_H }, rows)
+            : ui.text("No account has a 5-hour or weekly limit.", { key: "pick-empty", size: 11, color: "text-weaker", mx: 8, mb: 2 });
 
         return ui.box({ pin: up ? { bottom: 32, right: 0 } : { top: 32, right: 0 }, w: 320 }, [
             ui.col({
@@ -385,7 +376,19 @@ function setup(ctx) {
                     overCard = ev.entered === true;
                     if (!overCard) closeSoon();
                 }),
-            }, body),
+            }, [
+                ui.text("Plan usage", { size: 12, weight: "semibold", color: "text-strong", mx: 8, mt: 2 }),
+                ui.text("Tick the accounts to show in the header", { size: 11, color: "text-weaker", mx: 8, mb: 4 }),
+                ui.row(autoProps, [
+                    ui.checkbox({ text: "", checked: auto, presentation: true }),
+                    ui.text("Follow the fullest limit", { size: 12, color: "text-base", grow: 1 }),
+                ]),
+                list,
+                ui.button({
+                    text: "Open Plans panel", variant: "ghost", size: "small", mt: 2,
+                    onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("main"); }),
+                }),
+            ]),
         ]);
     }
 

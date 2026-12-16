@@ -48,6 +48,11 @@ both the rings and the card (`closeSoon`).
 - Fixed-colour SVGs are kept as is; `currentColor` follows the theme.
 - Render functions must not yield. Network work goes in `task.spawn` or handlers.
 - Persisted stores must be declared in `plugin.toml` (`[[stores]]`).
+- The header card lists only `ringAccounts` — accounts with a 5-hour or weekly window. A wallet-only account or a
+  provider with no credentials has nothing to draw in the header, and its note belongs to the Plans panel.
+- The card's account list is a `ui.col({ scrollY: true, maxH: CARD_MAX_H })`. A pinned card has no window size to
+  ask for, so the cap is a constant tuned to the shortest supported pane (~340 pt of list); the title, the auto
+  row and the "Open Plans panel" button stay outside the scrolling list so they never move.
 
 ## Manifest, capabilities and trust
 
