@@ -369,6 +369,17 @@ function detectionNotes(setup) {
     return out;
 }
 
+// True while nothing can be read at all: no account has a credential source yet. A configured account
+// that fails (an expired token, a refused key) is not this case: its card carries the reason.
+function needsSetup(report) {
+    if (report == null) return false;
+    const accounts = report.accounts != null ? report.accounts : [];
+    for (let i = 0; i < accounts.length; i++) {
+        if (accounts[i].configured !== false) return false;
+    }
+    return true;
+}
+
 // What the last report says about one provider: how many cards it has, and whether they read.
 function providerState(report, id) {
     const accounts = report != null && report.accounts != null ? report.accounts : [];
@@ -954,6 +965,50 @@ function setup(ctx) {
     }
 
     // In the session header, beside the context meter.
+    // Nothing to read yet: say so where the rings would be, inside a session, and under the composer
+    // before a session exists. Both point at the page that sets a provider up.
+    ctx.AddSlot({
+        id: "setup-pill",
+        at: "session.header",
+        order: RING_ORDER - 1,
+        render: (view) => {
+            if (!prefs.Get().rings || !needsSetup(state.Get().report)) return null;
+            return ui.button({
+                key: "setup-pill", text: "Set up usage", icon: "plus", variant: "outline", size: "small",
+                onPress: view.Handler(() => { layout.OpenSettings("add"); }),
+            });
+        },
+    });
+    ctx.AddSlot({
+        id: "setup-callout",
+        at: "new-session.composer.after",
+        order: 1,
+        render: (view) => {
+            if (!needsSetup(state.Get().report)) return null;
+            return ui.row({ key: "setup-callout", w: "full", justify: "center", px: 24, py: 10 }, [
+                ui.col({ key: "setup-callout-card", w: 760, maxW: "full", pad: 14, gap: 8, radius: 12, fill: "surface-1", border: "border-weak" }, [
+                    ui.row({ align: "center", gap: 8 }, [
+                        ui.icon("status", { size: 16, color: "status-warning" }),
+                        ui.text("Usage meters are on, but no provider is set up yet", { size: 13, weight: "semibold", color: "text-strong", grow: 1, wrap: true }),
+                    ]),
+                    ui.text(
+                        "Subscription usage is installed and has nothing to read. Add one account (Claude, ChatGPT, OpenDesign, NaN or Command Code) and its limits show up beside the context meter and in Settings.",
+                        { size: 11, color: "text-weak", wrap: true }),
+                    ui.row({ align: "center", gap: 8, mt: 2 }, [
+                        ui.button({
+                            text: "Set up a provider", variant: "primary", size: "small",
+                            onPress: view.Handler(() => { layout.OpenSettings("add"); }),
+                        }),
+                        ui.button({
+                            text: "What it reads", variant: "ghost", size: "small",
+                            onPress: view.Handler(() => { layout.OpenSettings("add"); }),
+                        }),
+                    ]),
+                ]),
+            ]);
+        },
+    });
+
     ctx.AddSlot({
         id: "ring",
         at: "session.header",

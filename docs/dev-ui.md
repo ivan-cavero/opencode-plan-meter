@@ -70,6 +70,11 @@ both the rings and the card (`closeSoon`).
   reading it does).
 - A report account with `configured: false` has no credential source at all. It is hidden from the Plans panel and
   from `ringAccounts` instead of drawn as a warning, so setup guidance lives only in the Subscription usage page.
+- The empty state is two slots, gated by one pure function. `needsSetup(report)` is true only when every account
+  carries `configured: false` (or the report lists none): a configured account that fails is not onboarding.
+  `new-session.composer.after` draws the card before a session exists and `session.header` draws the
+  **Set up usage** button where the rings would be, which respects the `prefs.rings` switch. Both call
+  `Layout.OpenSettings("add")`. Adding a provider is what clears them, not another refresh.
 - Renaming lives in the Plans panel: one `ctx.CreateEditor("")` at setup is the single name field, and
   `store.Memory("rename", { key: null })` holds the `provider:id` being typed. The card draws that field
   in place of its header row while it is the one being edited, and the server's `rename` RPC answers with

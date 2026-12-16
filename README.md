@@ -123,6 +123,19 @@ To remove it: `node scripts/uninstall.mjs` (or `./scripts/uninstall.ps1` on Wind
    `ln -s "<repo>/rune" ~/.local/share/rune-opencode/plugins/usage-meter` (Linux), or
    `New-Item -ItemType Junction -Path "$env:APPDATA\rune-opencode\plugins\usage-meter" -Target "<repo>\rune"` (Windows).
 
+## When nothing is set up yet
+
+A fresh install has the plugin enabled and nothing to read. Two places say so, and both open the page that
+fixes it:
+
+- **Before a session**, under the new-session composer: a card reading *Usage meters are on, but no provider is
+  set up yet*, with **Set up a provider** and **What it reads**.
+- **Inside a session**, where the rings would be: a **Set up usage** button beside the context meter.
+
+They disappear as soon as one account reads. A provider that is configured but fails is not this case: its card
+stays with the reason. Turning the header rings off also turns off the in-session button; the composer card
+stays, because it is onboarding rather than a meter.
+
 ## Subscription usage settings page
 
 The plugin has one page of its own, *Settings → Subscription usage*, opened by the **Add provider** button in the

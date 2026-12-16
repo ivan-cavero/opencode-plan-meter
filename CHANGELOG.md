@@ -3,6 +3,14 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.9.0 — 2026-12-16
+
+- A fresh install with no provider no longer looks dead: under the new-session composer a card says the meters
+  are on but nothing is set up, with **Set up a provider** into Settings, and inside a session a **Set up usage**
+  button sits where the rings would be.
+- Both are shown only while every account reports `configured: false`; a configured provider that fails keeps
+  its own card and reason.
+
 ## 1.8.0 — 2026-12-16
 
 - Settings > Subscription usage is now the plugin's control panel: an About block (release, app, contract, what it
