@@ -35,7 +35,7 @@ export type UsageAccount = {
   readonly provider: string;
   readonly label: string;
   readonly planLabel?: string;
-  /** Name of an `icons/<name>.svg` file in the Rune plugin; the window falls back to no icon. */
+  /** Name of an `icons/<name>.svg` file in the window plugin; the window falls back to no icon. */
   readonly icon?: string;
   /** Brand tint as `#RRGGBB`; the window uses its text colour when absent. */
   readonly color?: string;

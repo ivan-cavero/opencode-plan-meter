@@ -103,7 +103,7 @@ $EDITOR ~/.plan-meter/nan-work.key
 ```
 
 The script adds the account to `opencode.json` (backup in `opencode.json.bak`) without ever reading
-or printing the key. Then restart the OpenCode server (or Rune), or reload plugins.
+or printing the key. Then restart the OpenCode server (or OpenCode Dev), or reload plugins.
 
 Manual way: write the key file, then add the entry by hand as in the configuration example above.
 

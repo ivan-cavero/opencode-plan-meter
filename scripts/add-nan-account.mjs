@@ -56,7 +56,7 @@ try {
   if (existing.length === 0) {
     console.log("Note: with a list of accounts, only listed accounts get a card (the default NAN_API_KEY account drops off).");
   }
-  console.log("Restart the OpenCode server (or Rune) to apply.");
+  console.log("Restart the OpenCode server (or OpenCode Dev) to apply.");
 } catch (error) {
   console.error("Error: " + (error instanceof Error ? error.message : String(error)));
   process.exit(1);

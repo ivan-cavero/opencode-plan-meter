@@ -10,8 +10,8 @@ rpc.ts                RPC contract (JSON Schema): the only shape that crosses to
 src/quota/index.ts    Runs the readers in parallel, 90 s cache, one in-flight read
 src/quota/types.ts    Shared helpers (ok/failed builders, prune, ISO parsing)
 src/quota/<name>.ts   One reader per provider
-rune/plugin.toml      Rune plugin manifest
-rune/init.js          The "Plans" side panel and the header rings (see docs/rune-ui.md)
+rune/plugin.toml      Window plugin manifest (contract 1.21, capabilities = ["server-write"])
+rune/init.js          The "Plans" side panel and the header rings (see docs/dev-ui.md)
 rune/icons/*.svg      Provider marks, drawn with currentColor
 docs/                 Per-provider guides (docs/opendesign.md)
 scripts/              install / uninstall / add-opendesign-account / add-nan-account (.mjs, any OS; .ps1 wrappers) and smoke test
@@ -23,6 +23,9 @@ scripts/              install / uninstall / add-opendesign-account / add-nan-acc
 2. Server part: after editing `index.ts` or `src/`, save; OpenCode reloads watched local plugins. If it does not,
    run `opencode reload` or `opencode service restart`.
 3. Window part: after editing `rune/`, use *Settings → Extensions → Plugins → Subscription usage → Reload*.
+   The app approves a plugin's exact files by SHA-256, so the first launch after an edit asks *Enable plugin
+   "Subscription usage"?* again — answer **Enable**. A development build (`--plugin-hot` or `--plugin-dir`)
+   reloads on save but makes the same trust decision on first run.
 4. Run the checks before opening a PR:
 
    ```powershell
@@ -31,12 +34,16 @@ scripts/              install / uninstall / add-opendesign-account / add-nan-acc
    node scripts/smoke.ts   # Node 24+, or bun
    ```
 
-You can render the panel without touching your running app, with Rune's headless mode:
+You can render the panel without touching your running app, with the app's headless renderer. The
+downloadable dev build (branded *OpenCode Dev*) runs the AppImage directly; the binary inside it is
+`opencode-dev`:
 
-```powershell
-& "$env:LOCALAPPDATA\Programs\OpenCode Rune\opencode-desktop.exe" --scene session --at 3 --settle `
-  --snap panel.png --plugin-dir ./rune
+```sh
+./opencode-desktop-linux-x86_64.AppImage --scene session --at 3 --settle --snap panel.png --plugin-dir ./rune
 ```
+
+`--plugin-dir` loads the folder as a development plugin: full host capabilities, no trust prompt, so it is
+the way to see a half-written panel before it is installed under `rune-opencode/plugins`.
 
 The demo scene has no server, so the panel shows its error state; that still proves the JavaScript code loads and draws.
 
@@ -77,5 +84,5 @@ The demo scene has no server, so the panel shows its error state; that still pro
 
 ## Reporting bugs
 
-Open an issue with your OS, the OpenCode Rune version (*Settings → About*), what the card shows, and the output
+Open an issue with your OS, the OpenCode Desktop (dev) version (*Settings → About*), what the card shows, and the output
 of `bun scripts/smoke.ts` (it contains no secrets).

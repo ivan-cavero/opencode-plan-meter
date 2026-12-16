@@ -79,7 +79,7 @@ CODEX_HOME="$HOME/.codex-work" codex login
 ```
 
 Then reference that folder as the account's `codexDir`, save `opencode.json`, and reload the plugin
-(full Rune restart is the reliable way). The OpenCode-connection account needs no file at all — but remember
+(a full OpenCode Dev restart is the reliable way). The OpenCode-connection account needs no file at all — but remember
 the `chatgpt-token-sharing` caveat above: that card works only with a compatible legacy Codex login.
 
 ## Configuration

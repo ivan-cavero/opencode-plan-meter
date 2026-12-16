@@ -1,6 +1,7 @@
 # OpenCode Plan Meter
 
-See how much of your AI subscriptions you have left without leaving **OpenCode Rune**.
+See how much of your AI subscriptions you have left without leaving **OpenCode Dev**, the dev channel of
+OpenCode Desktop (the app used to be called OpenCode Rune; the plugin still lives in the same `rune-opencode` data folder).
 
 - **Header rings**: in a session's header, beside the context meter, each chosen account shows its provider logo
   and two thin rings: the outer one is the 5-hour limit, the inner one the weekly limit. They turn amber past
@@ -24,7 +25,7 @@ Every percentage comes from the provider itself; nothing is estimated from local
 Plan Meter has two halves that live in this one repository:
 
 ```
-OpenCode server                              OpenCode Rune window
+OpenCode server                              OpenCode Dev window
 +-------------------------------+   HTTP    +----------------------------------+
 | index.ts  (server plugin)     | <-------- | rune/init.js (JavaScript plugin) |
 |  RPC  usage.report            |  /api/rpc |  "Plans" side panel              |
@@ -38,7 +39,7 @@ OpenCode server                              OpenCode Rune window
 
 - **Server part** (`index.ts`, `rpc.ts`, `src/quota/`) runs inside the OpenCode server. It reads credentials,
   calls each provider, and caches the result for about a minute, backs off when a provider rate-limits, and keeps the last good reading on screen (marked) if a later read fails.
-- **Window part** (`rune/`) is a native Rune plugin written in JavaScript (Psychoscript). It only receives labels, percentages and
+- **Window part** (`rune/`) is a native OpenCode Desktop window plugin written in JavaScript (Psychoscript). It only receives labels, percentages and
   reset times. No token, cookie or key ever reaches the window.
 
 ## The header rings
@@ -55,14 +56,18 @@ OpenCode server                              OpenCode Rune window
   the first message is sent.
 - The ring's position among the header items is `RING_ORDER` at the top of `rune/init.js`. Lower is further left.
 
-How the card is drawn and which Rune UI options were ruled out: [docs/rune-ui.md](docs/rune-ui.md).
+How the card is drawn and which desktop UI options were ruled out: [docs/dev-ui.md](docs/dev-ui.md).
 
 ## Requirements
 
-- OpenCode Rune desktop app **0.0.0-dev-527 or newer**, and Node.js 18+ for the install scripts.
+- **OpenCode Desktop**, dev channel (branded **OpenCode Dev**) on plugin **contract 1.20 or newer** — the
+  `0.0.0-dev-1467` download declares contract 1.21 — and Node.js 18+ for the install scripts.
 - **Windows and Linux** are supported; macOS works for OpenDesign but see the Claude note below.
-- Rune dev-527 replaced Luau with Psychoscript (CommonJS JavaScript). Version 1.1.0 of this plugin uses the new language;
-  Rune builds before dev-527 need the previous commit, which is written in Luau.
+- Plan Meter 1.4.0 declares the `server-write` capability, so the app must understand `capabilities`
+  (contract 1.20+, dev builds from December 2025). Apps on contract 1.19 and older — including the builds
+  branded *OpenCode Rune*, `0.0.0-dev-611` and earlier — reject that manifest: use release **1.3.0** there.
+- Desktop dev-527 replaced Luau with Psychoscript (CommonJS JavaScript). Version 1.1.0 of this plugin uses the
+  new language; builds older than dev-527 need the previous commit, which is written in Luau.
 - For Claude: Claude Code signed in, with its sign-in in `~/.claude/.credentials.json` (Windows and Linux).
   macOS Claude Code keeps it in the Keychain instead, which Plan Meter does not read yet.
 - For OpenDesign: the Open Design app installed and signed in. Plan Meter finds `vela` on your `PATH`, in
@@ -89,20 +94,25 @@ The script:
 
 1. Adds this folder to `plugins` in your global `~/.config/opencode/opencode.json` (backing it up to
    `opencode.json.bak` first), so the server part loads in every project.
-2. Links `rune/` into Rune's user plugin folder as `usage-meter`:
+2. Links `rune/` into OpenCode Dev's user plugin folder as `usage-meter`:
    `%APPDATA%\rune-opencode\plugins` on Windows, `~/.local/share/rune-opencode/plugins` on Linux (`$XDG_DATA_HOME` is honoured),
-   `~/Library/Application Support/rune-opencode/plugins` on macOS. Pass `--rune-dir <dir>` if Rune uses another folder,
-   and `--config-dir <dir>` for another OpenCode config folder.
+   `~/Library/Application Support/rune-opencode/plugins` on macOS. The folder keeps its old `rune-opencode` name
+   after the rename. Pass `--rune-dir <dir>` if OpenCode Dev uses another folder, and `--config-dir <dir>` for
+   another OpenCode config folder.
 
-Then fully quit and reopen OpenCode Rune. The first time, Rune asks whether to enable **Subscription usage**:
-choose **Enable**. Open the panel from the side panel's **+** menu → **Plans**, or press **Ctrl+Shift+U**.
+Then fully quit and reopen OpenCode Dev. It asks whether to enable **Subscription usage** — the first time, and
+again whenever the plugin's files change: the approval is tied to their SHA-256, so an edit, a reinstall or an
+app update that rewrites them asks again. Choose **Enable**. The prompt lists the plugin's source and the
+capabilities it requests; Plan Meter asks only for `server-write`, because the panel posts to its own server's
+`usage.report` RPC. If no prompt appears, open *Settings → Extensions → Plugins → Subscription usage* and
+press **Reload**. Then open the panel from the side panel's **+** menu → **Plans**, or press **Ctrl+Shift+U**.
 
 To remove it: `node scripts/uninstall.mjs` (or `./scripts/uninstall.ps1` on Windows).
 
 ### Manual install
 
 1. Add the absolute path of this folder to `plugins` in `~/.config/opencode/opencode.json`.
-2. Link the `rune/` folder as `usage-meter` in Rune's plugin folder:
+2. Link the `rune/` folder as `usage-meter` in OpenCode Dev's plugin folder (same paths as before the rename):
    `ln -s "<repo>/rune" ~/.local/share/rune-opencode/plugins/usage-meter` (Linux), or
    `New-Item -ItemType Junction -Path "$env:APPDATA\rune-opencode\plugins\usage-meter" -Target "<repo>\rune"` (Windows).
 
@@ -178,7 +188,9 @@ With no `chatgptAccounts` there is one default ChatGPT card. How to sign each ac
 
 | Symptom | Fix |
 | --- | --- |
-| No **Plans** entry in the + menu | Check *Settings → Extensions → Plugins* lists **Subscription usage** and that it is on. Make sure the link in Rune's plugin folder exists (see Install), then restart Rune. |
+| No **Plans** entry in the + menu | Check *Settings → Extensions → Plugins* lists **Subscription usage** and that it is on. Make sure the link in OpenCode Dev's plugin folder exists (see Install), then restart the app. |
+| No **Plans** entry right after an app update | The app forgot its approval of the plugin's files: *Settings → Extensions → Plugins → Subscription usage* → **Enable**. Third-party plugins never run untrusted, and the approval covers the exact files only. |
+| The panel opens but every card says the request was denied | The manifest lost `capabilities = ["server-write"]`: on contract 1.20+ a third-party plugin is default-deny, and its POST to the `usage.report` RPC is refused without it. Restore the shipped `rune/plugin.toml`. |
 | "Could not read usage" in red | The server part is not loaded: `opencode plugin list` must show `usage-panel`. |
 | Claude card says the token expired | Open Claude Code once; it refreshes its own sign-in. Plan Meter never refreshes tokens itself. |
 | ChatGPT card says the sign-in was refused for usage | Your OpenCode connection uses the `chatgpt-token-sharing` login, whose tokens the usage endpoint rejects. Run `codex login` once, or reconnect OpenAI in OpenCode with the legacy Codex browser/device login. |

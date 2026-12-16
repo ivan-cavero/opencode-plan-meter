@@ -1,10 +1,14 @@
-# Rune UI notes
+# OpenCode Dev UI notes
+
+What was learned while building the Plans panel and the header rings of the OpenCode Desktop window plugin.
+Read this before changing `rune/init.js`. The app in the dev channel is branded *OpenCode Dev*; it was called
+*OpenCode Rune* until December 2025 and still stores plugins under the `rune-opencode` data folder.
 
 What was learned while building the Plans panel and the header rings. Read this before changing `rune/init.js`.
 
 ## Where things live
 
-| Piece | Rune API | File |
+| Piece | OpenCode Desktop API | File |
 | --- | --- | --- |
 | Plans tab | `ctx.AddPanel` | `rune/init.js`, `render` of panel `main` |
 | Header rings | `ctx.AddSlot({ at: "session.header" })` | `ringNode`, `accountMark` |
@@ -22,7 +26,7 @@ shows after three in a row.
 ## Why the card is a pinned child
 
 `Popover.Open` needs an `anchorKey` of an element in the plugin's own tree. Keys of header and composer nodes are
-not resolvable: Rune logs `could not resolve anchor` and draws nothing. So the card is a `ui.box` with `pin`
+not resolvable: the app logs `could not resolve anchor` and draws nothing. So the card is a `ui.box` with `pin`
 inside the rings row. It is not clipped by the header, opens on hover, and closes 0.45 s after the pointer leaves
 both the rings and the card (`closeSoon`).
 
@@ -45,13 +49,24 @@ both the rings and the card (`closeSoon`).
 - Render functions must not yield. Network work goes in `task.spawn` or handlers.
 - Persisted stores must be declared in `plugin.toml` (`[[stores]]`).
 
+## Manifest, capabilities and trust
+
+`plugin.toml` declares `contract = "1.21"` (the host contract of `0.0.0-dev-1467`; any 1.x host runs an older
+1.x plugin) and `capabilities = ["server-write"]`. On contract 1.20 and newer, an installed third-party plugin
+is default-deny: without the declaration, `server.RequestAsync` with a non-GET method fails closed, and the
+panel would show only errors. The app also records the plugin's exact files by SHA-256 before it runs: every
+edit, reinstall or app update that rewrites them brings back *Enable plugin "Subscription usage"?*
+`--plugin-dir` runs a development tier and skips both gates, which is why it is the fast local loop.
+
 ## Testing without the app window
 
 ```sh
-opencode-desktop --scene session --size 1500x760 --at 3 --settle --snap out.png --plugin-dir ./rune
+./opencode-desktop-linux-x86_64.AppImage --scene session --size 1500x760 --at 3 --settle --snap out.png --plugin-dir ./rune
 ```
 
-Scenes: `session`, `draft`, `home` (list with `--list-scenes`). The demo has no server, so the plugin shows its
+The binary inside the dev AppImage is `opencode-dev`; the tooling flags are the same when the AppImage is run
+directly. Scenes: `session`, `draft`, `home` (list with `--list-scenes`). `--tree out.json` writes the element
+tree, which is handy to assert that a slot actually rendered. The demo has no server, so the plugin shows its
 error state. To see real cards, copy `rune/` to a temp folder, give it another `id` in `plugin.toml`, and replace
-the `server.RequestAsync` call in `refresh` with a literal report object.
-Hover and clicks cannot be simulated; check them in the running app.
+the `server.RequestAsync` call in `refresh` with a literal report object. Hover and clicks cannot be simulated;
+check them in the running app.

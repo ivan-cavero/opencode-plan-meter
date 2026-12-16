@@ -98,7 +98,7 @@ It creates `~/.plan-meter/opendesign-work`, runs `vela login` with that folder a
    would sign in the wrong account.
 2. Sign in to the account to add and confirm the code.
 
-Then restart the OpenCode server (or Rune). If you had no `opendesignAccounts` before, add an entry without
+Then restart the OpenCode server (or OpenCode Dev). If you had no `opendesignAccounts` before, add an entry without
 `home` for the account signed in to the app, or it loses its card.
 
 Manual way: create the folder, run `vela login` with `USERPROFILE` and `HOME` set to it, then add the entry

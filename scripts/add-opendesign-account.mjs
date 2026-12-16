@@ -49,7 +49,7 @@ try {
     console.log("Note: with a list of accounts, only listed accounts get a card. Add an entry without home for the");
     console.log('account signed in to the Open Design app too, e.g. { "id": "main", "label": "OpenDesign main" }.');
   }
-  console.log("Restart the OpenCode server (or Rune) to apply.");
+  console.log("Restart the OpenCode server (or OpenCode Dev) to apply.");
 } catch (error) {
   console.error("Error: " + (error instanceof Error ? error.message : String(error)));
   process.exit(1);

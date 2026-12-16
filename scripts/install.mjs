@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // function main
-// Registers the server plugin in opencode.json and links the Rune window plugin. Windows, Linux, macOS.
+// Registers the server plugin in opencode.json and links the OpenCode Dev window plugin. Windows, Linux, macOS.
 //   node scripts/install.mjs [--config-dir <dir>] [--rune-dir <dir>]
 import { join } from "node:path";
 import { findEntry, linkDir, opencodeConfigDir, parseArgs, readConfig, repoRoot, runePluginsDir, writeConfig } from "./lib.mjs";
@@ -21,13 +21,13 @@ try {
     console.log("Registered server plugin in " + configPath + " (backup: opencode.json.bak)");
   }
 
-  // 2. Window part: link rune/ where OpenCode Rune looks for user plugins.
+  // 2. Window part: link rune/ where OpenCode Dev looks for user plugins.
   const link = join(runeDir, "usage-meter");
   linkDir(join(repoRoot, "rune"), link);
   console.log("Linked " + link + " -> " + join(repoRoot, "rune"));
 
-  console.log("\nDone. Quit OpenCode Rune completely and reopen it, enable 'Subscription usage' when asked,");
-  console.log("then open the Plans tab from the side panel's + menu or with Ctrl+Shift+U.");
+  console.log("\nDone. Quit OpenCode Dev completely and reopen it, then choose Enable when it asks to enable");
+  console.log("the 'Subscription usage' plugin (Settings > Extensions > Plugins), then open the Plans tab");
 } catch (error) {
   console.error("Error: " + (error instanceof Error ? error.message : String(error)));
   process.exit(1);
