@@ -1,4 +1,6 @@
 node_modules/
 dist/
+dist-preview/
+/preview/
 *.log
 .DS_Store

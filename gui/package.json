@@ -1,0 +1,25 @@
+{
+  "name": "opencode-plan-meter-gui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Prototype of the Plan Meter header rings and hover card in the desktop GUI plugin SDK",
+  "exports": {
+    "./gui-experimental": "./dist/gui-experimental.cjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite build --config vite.preview.config.ts"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.5.1",
+    "@types/node": "24.12.2",
+    "solid-js": "1.9.9",
+    "typescript": "5.8.2",
+    "vite": "7.1.3",
+    "vite-plugin-solid": "2.11.9"
+  }
+}

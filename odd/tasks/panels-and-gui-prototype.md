@@ -31,12 +31,21 @@ S4. The user: "haz un prototipo con el plan a probando todo". The prototype is t
 
 T1. A: `launcher: false` on both panels, Add provider panel -> `AddSettingsPage`, card button and command
     -> `Layout.OpenSettings("add")`, a default bind for the add command; docs; 1.6.1. Route: inline.
-    Status: in progress.
+    Status: done (`3e24ef0`).
 T2. A: verify with typecheck, smoke, `node --check`, and a headless render showing no panel in the launcher
-    list and the settings page drawn. Route: inline. Status: pending.
+    list and the settings page drawn. Route: inline. Status: done: typecheck, smoke, `node --check`, and a
+    headless render where the + menu lists no Plan Meter panel, `layout.OpenSettings("add")` draws the page,
+    and `layout.OpenPanel("main")` still opens Plans.
 T3. B: `gui/` subproject: package.json with `./gui-experimental`, Vite `gui()` preset, Solid components for
-    the rings and the hover card. Route: inline. Status: in progress.
-T4. B: build and try to load the bundle; report what the app produced. Route: inline. Status: pending.
+    the rings and the hover card. Route: inline. Status: done: `vite build` emits `dist/gui-experimental.cjs`,
+    7.6 kB, and a preview page builds.
+T4. B: build and try to load the bundle; report what the app produced. Route: inline. Status: blocked on
+    the app's load path. `opencode plugin list --standalone` reported no plugins for both the real config and
+    an isolated one, and a headless render with `--plugin-dir gui/` or the config `plugins: [".../gui"]` showed
+    no GUI nodes. The bundle was proven in a standalone page instead (S3): the card opens on hover and on
+    Enter, stays open while the pointer is inside it, closes after leaving, is not clipped by a 44pt
+    overflow-hidden header (card top 113.8 against header bottom 107.8) and scrolls 856px of content in a
+    360px box with nine accounts.
 
 ## Log
 
@@ -55,3 +64,14 @@ L3. Parity spike (docs opencode.ai/docs/build/plugins/{gui,rpc}, plugin-spec api
     `ctx.system.copy`, declared SVG icons, same `Rpc.define`, server `ctx.storage` all have equivalents.
     GUI is Solid + Vite, one prebuilt `.cjs`. No portal/popover helper: the hover card must be positioned
     inside the header slot without being clipped, which is the one real risk (S3).
+
+L4. Evidence for T1/T2: headless `--plugin-dir` render of three probes. No launcher row names Plans or Add
+    provider; `layout.OpenSettings("add")` draws "Usage providers" with DETECTED and PROVIDERS; OpenPanel
+    still opens Plans. The checks are the tree assertions, not screenshots.
+
+L5. Evidence for T3/T4: `npm run build` in `gui/` emitted a 7.6 kB CJS bundle; the preview page loaded over
+    `http://127.0.0.1:5199` (a `file://` page cannot load a module script) and reported: hover opens the card
+    (`aria-expanded` true), pointerleave closes it, entering the card keeps it open past 1.2s, card top
+    113.84 > header bottom 107.84, and with `?many` scrollHeight 856 against clientHeight 360. Two defects
+    found and fixed: the meters were filled with the remaining share instead of the used share (`meter` in
+    `rune/init.js` fills with `used`), and the arcs were rotated twice, by class and inline style.

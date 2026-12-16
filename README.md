@@ -245,6 +245,12 @@ percentages only.
 - The window half receives numbers and labels only, validated by the RPC schema in `rpc.ts`.
 - Please report security issues privately with GitHub's *Report a vulnerability* button, not in a public issue.
 
+## GUI prototype
+
+`gui/` rebuilds the header rings and their hover card on the desktop GUI plugin SDK, the route that would let the
+plugin ship as an npm package with automatic updates. It ships nothing and the app does not load it; see
+[docs/gui-prototype.md](docs/gui-prototype.md).
+
 ## Contributing
 
 Pull requests are welcome, especially new providers (OpenCode Go, Codex, Gemini...). See
