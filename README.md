@@ -272,7 +272,8 @@ The folder route below keeps working and stays the development one.
 
 `gui/` rebuilds the header rings and their hover card on the desktop GUI plugin SDK, the route that would let the
 plugin ship as an npm package with automatic updates. It ships nothing and the app does not load it; see
-[docs/gui-prototype.md](docs/gui-prototype.md).
+[docs/gui-prototype.md](docs/gui-prototype.md). Versions, how a release is cut and what a user gets after one:
+[CHANGELOG.md](CHANGELOG.md) and [docs/releasing.md](docs/releasing.md).
 
 ## Contributing
 

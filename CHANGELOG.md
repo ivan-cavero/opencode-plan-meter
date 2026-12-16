@@ -1,0 +1,47 @@
+# Changelog
+
+Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
+says which app it targets; `docs/releasing.md` explains both and how a release is cut.
+
+## 1.7.0 — 2026-12-16
+
+- Both halves ship as one package: `package.json` exports `.` (server) and `./gui-experimental` pointing at
+  `rune/plugin.toml`, so a single `plugins` entry delivers the window plugin and its server, and a range such as
+  `@^1.7.0` can update itself.
+- Verified against the app's own server: it resolves the manifest, watches `rune/plugin.toml`, and serves the
+  plugin's RPC from that entry.
+
+## 1.6.1 — 2026-12-16
+
+- The Plans panel and the setup page are opt-in: `launcher: false` keeps the panel out of the side panel's **+**
+  menu, and Add provider became the settings page **Usage providers** (`mod+shift+y`).
+- Providers with no credential source stay hidden and their steps live in that page.
+
+## 1.6.0 — 2026-12-16
+
+- Every card in the Plans panel can rename its account with the pencil: the name is stored in the plugin's own
+  store, keyed by provider and account id, and never touches the provider's files.
+- An empty name falls back to the configured label.
+
+## 1.5.1 — 2026-12-16
+
+- The setup page separates what it detected (OpenAI connected, Codex installed) from the provider guides.
+- The header card's two buttons became a primary and an outline button of equal width.
+
+## 1.5.0 — 2026-12-16
+
+- The header card opens an Add provider panel: what each provider needs, the command that sets it up, how to give it
+  several accounts, and a prompt naming this app and plugin for a coding agent to run.
+- A provider with no credential source reports `configured: false`: it is no longer drawn as a warning card.
+- The server reports an OpenCode OpenAI sign-in the ChatGPT card can borrow.
+
+## 1.4.1 — 2026-12-16
+
+- The header card stays on screen: its account list scrolls past a fixed height, and only accounts with a 5-hour or
+  weekly window are offered.
+
+## 1.4.0 — 2026-12-16
+
+- Contract 1.21 and `capabilities = ["server-write"]`: without the capability a third-party plugin's POST to its
+  own RPC is refused.
+- The docs and install paths speak of OpenCode Dev rather than Rune. 1.3.0 remains the release for older builds.
