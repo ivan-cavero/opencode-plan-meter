@@ -1,6 +1,6 @@
 {
   "name": "opencode-plan-meter",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "type": "module",
   "description": "Subscription allowance meters (OpenDesign, Claude, NaN, ChatGPT, Command Code) as a side panel in OpenCode Rune",

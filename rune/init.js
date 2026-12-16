@@ -325,6 +325,22 @@ function aiPrompt(g) {
     return lines.join("\n");
 }
 
+// Separate, plain notes about what this machine has: OpenCode's OpenAI sign-in and the Codex CLI.
+function detectionNotes(setup) {
+    const out = [];
+    if (setup.openai === true && setup.codex === true) {
+        out.push({ id: "both", icon: "check", tone: "status-success", title: "ChatGPT is ready",
+            text: "OpenCode is signed in to OpenAI and the Codex CLI is installed. The ChatGPT card can read your usage." });
+    } else if (setup.openai === true) {
+        out.push({ id: "openai-only", icon: "chatgpt", tone: "status-info", title: "OpenAI is connected to OpenCode, Codex is not installed",
+            text: "The ChatGPT card borrows OpenCode's sign-in. For a dedicated sign-in and extra accounts, install the Codex CLI (npm i -g @openai/codex) and run codex login." });
+    } else if (setup.codex === true) {
+        out.push({ id: "codex-only", icon: "chatgpt", tone: "status-warning", title: "Codex found, OpenAI is not connected to OpenCode",
+            text: "The ChatGPT card reads Codex's sign-in. Connect OpenAI in OpenCode (Settings > Providers) to use ChatGPT models there too." });
+    }
+    return out;
+}
+
 // What the last report says about one provider: how many cards it has, and whether they read.
 function providerState(report, id) {
     const accounts = report != null && report.accounts != null ? report.accounts : [];
@@ -349,7 +365,7 @@ function setup(ctx) {
     const system = ctx.GetService("System");
     const state = store.Memory("state", { loading: false, report: null, error: null });
     // What OpenCode itself already knows: whether it holds an OpenAI sign-in the ChatGPT card can borrow.
-    const setupState = store.Memory("setup", { openai: null });
+    const setupState = store.Memory("setup", { openai: null, codex: null });
     // Which guide's prompt was copied, so the button can say so for a couple of seconds.
     const copied = store.Memory("copied", { id: null });
 
@@ -357,7 +373,7 @@ function setup(ctx) {
         try {
             const res = await server.RequestAsync("POST", "/api/rpc/setup", { input: {} }, { server: "local", timeout: 20 });
             if (res != null && res.ok && res.json != null && res.json.output != null) {
-                setupState.Set({ openai: res.json.output.openai === true });
+                setupState.Set({ openai: res.json.output.openai === true, codex: res.json.output.codex === true });
             }
         } catch {
             // The server can be starting: the panel keeps what it knew last.
@@ -460,17 +476,24 @@ function setup(ctx) {
                 "Each card reads one account. Below is what a provider needs, the command that sets it up, how to add more accounts, and a prompt your AI agent can run for you.",
                 { size: 11, color: "text-weak", wrap: true }));
 
-            if (setup.openai === true) {
-                body.push(ui.col({ key: "openai-detected", pad: 10, gap: 4, radius: 10, fill: "surface-2", border: "border-weak" }, [
-                    ui.row({ align: "center", gap: 6 }, [
-                        ui.icon("chatgpt", { size: 15, color: "status-success" }),
-                        ui.text("OpenCode is signed in to OpenAI", { size: 12, weight: "semibold", color: "text-strong", grow: 1 }),
-                    ]),
-                    ui.text("The ChatGPT card already borrows that sign-in: it needs no file or key. To pin it to a named account, add { \"id\": \"opencode\", \"useOpencode\": true } to chatgptAccounts.",
-                        { size: 11, color: "text-weak", wrap: true }),
-                ]));
-            } else if (setup.openai === null) {
-                body.push(ui.text("Checking OpenCode's sign-ins…", { key: "checking", size: 11, color: "text-weaker" }));
+            const notes = detectionNotes(setup);
+            if (setup.openai === null) {
+                body.push(ui.text("Checking this machine…", { key: "checking", size: 11, color: "text-weaker" }));
+            } else if (notes.length > 0) {
+                body.push(ui.text("DETECTED", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
+                for (let ni = 0; ni < notes.length; ni++) {
+                    const n = notes[ni];
+                    body.push(ui.row({ key: "note:" + n.id, pad: 10, gap: 10, radius: 10, fill: "surface-2", border: "border-weak" }, [
+                        ui.icon(n.icon, { size: 16, color: n.tone }),
+                        ui.col({ gap: 3, grow: 1 }, [
+                            ui.text(n.title, { size: 12, weight: "semibold", color: "text-strong", wrap: true }),
+                            ui.text(n.text, { size: 11, color: "text-weak", wrap: true }),
+                        ]),
+                    ]));
+                }
+                body.push(ui.text("PROVIDERS", { size: 10, weight: "semibold", color: "text-weaker", mt: 6 }));
+            } else {
+                body.push(ui.text("PROVIDERS", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
             }
 
             for (let gi = 0; gi < PROVIDER_GUIDES.length; gi++) {
@@ -491,24 +514,28 @@ function setup(ctx) {
 
                 const bits = [
                     ui.row({ align: "center", gap: 8 }, [
-                        ui.icon(g.icon, { size: 15, color: "icon-base" }),
+                        ui.icon(g.icon, { size: 16, color: "icon-base" }),
                         ui.text(g.label, { size: 13, weight: "semibold", color: "text-strong", grow: 1 }),
                         ui.text(status, { size: 11, color: tone }),
                     ]),
                     ui.text(g.summary, { size: 11, color: "text-weak", wrap: true }),
-                    ui.text("You need", { size: 11, weight: "semibold", color: "text-strong", mt: 2 }),
+                    ui.divider({ key: "d1:" + g.id, mt: 2, mb: 2 }),
+                    ui.text("YOU NEED", { size: 10, weight: "semibold", color: "text-weaker" }),
                 ];
                 for (let ni = 0; ni < g.needs.length; ni++) {
                     bits.push(ui.text("• " + g.needs[ni], { size: 11, color: "text-weak", wrap: true }));
                 }
+                bits.push(ui.text("SET UP", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
                 bits.push(ui.col({ key: "cmd:" + g.id, pad: 8, radius: 8, fill: "surface-2" }, [
-                    ui.text(g.setup, { size: 11, mono: true, color: "text-base" }),
+                    ui.text(g.setup, { size: 11, mono: true, color: "text-base", wrap: true }),
                 ]));
+                bits.push(ui.text("MORE ACCOUNTS", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
                 bits.push(ui.text(g.accounts, { size: 11, color: "text-weak", wrap: true }));
                 bits.push(ui.button({
                     text: mark.id === g.id ? "Prompt copied" : "Copy AI prompt",
-                    variant: "ghost",
+                    variant: "outline",
                     size: "small",
+                    mt: 6,
                     onPress: view.Handler(() => {
                         system.CopyText(aiPrompt(g));
                         copied.Set({ id: g.id });
@@ -518,7 +545,7 @@ function setup(ctx) {
                         });
                     }),
                 }));
-                body.push(ui.col({ key: "guide:" + g.id, pad: 12, gap: 6, radius: 10, fill: "surface-1", border: "border-weak" }, bits));
+                body.push(ui.col({ key: "guide:" + g.id, pad: 14, gap: 6, radius: 12, fill: "surface-1", border: "border-weak" }, bits));
             }
 
             body.push(ui.text("Options live under plugins[0].options in ~/.config/opencode/opencode.json, and the OpenCode server reloads it. After a change to rune/, approve Subscription usage again in Settings > Extensions > Plugins.",
@@ -627,13 +654,13 @@ function setup(ctx) {
                 ]),
                 list,
                 ui.divider({ key: "card-actions-div", mt: 2, mb: 2 }),
-                ui.row({ gap: 6, mt: 2 }, [
+                ui.row({ gap: 8, mt: 2 }, [
                     ui.button({
-                        text: "Add provider", variant: "ghost", size: "small",
+                        text: "Add provider", variant: "primary", size: "small", grow: 1,
                         onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("add"); }),
                     }),
                     ui.button({
-                        text: "Open Plans panel", variant: "ghost", size: "small",
+                        text: "Open Plans panel", variant: "outline", size: "small", grow: 1,
                         onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("main"); }),
                     }),
                 ]),

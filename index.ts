@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
 import { Plugin } from "@opencode/plugin";
 import { UsageRpc } from "./rpc.ts";
 import { collectUsage } from "./src/quota/index.ts";
@@ -91,12 +94,23 @@ export default Plugin.define({
       }
     };
 
+    // Whether the Codex CLI is on this machine: a binary on PATH, or its sign-in file.
+    const codexInstalled = (): boolean => {
+      const home = process.env.CODEX_HOME || join(homedir(), ".codex");
+      if (existsSync(join(home, "auth.json"))) return true;
+      const exts = process.platform === "win32" ? [".exe", ".cmd", ""] : [""];
+      for (const dir of (process.env.PATH || "").split(delimiter)) {
+        for (const ext of exts) if (dir && existsSync(join(dir, "codex" + ext))) return true;
+      }
+      return false;
+    };
+
     const registration = await ctx.rpc.register(UsageRpc, {
       report: async (input) => {
         const force = (input as { force?: boolean } | undefined)?.force === true;
         return { report: await collectUsage(collect, force) };
       },
-      setup: async () => ({ openai: await openaiConnected() }),
+      setup: async () => ({ openai: await openaiConnected(), codex: codexInstalled() }),
     });
 
     return () => {

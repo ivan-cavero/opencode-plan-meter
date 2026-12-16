@@ -130,8 +130,10 @@ const setupSchema = {
   properties: {
     /** OpenCode itself has an active OpenAI sign-in the ChatGPT reader can borrow. */
     openai: { type: "boolean" },
+    /** The Codex CLI is installed or signed in on this machine. */
+    codex: { type: "boolean" },
   },
-  required: ["openai"],
+  required: ["openai", "codex"],
   additionalProperties: false,
 } as const;
 
