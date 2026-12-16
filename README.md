@@ -128,13 +128,17 @@ To remove it: `node scripts/uninstall.mjs` (or `./scripts/uninstall.ps1` on Wind
 A fresh install has the plugin enabled and nothing to read. Two places say so, and both open the page that
 fixes it:
 
-- **Before a session**, under the new-session composer: a card reading *Usage meters are on, but no provider is
-  set up yet*, with **Set up a provider** and **What it reads**.
+- **Under the whole window**: a full-width strip reading *Usage meters are on, but no provider is set up yet*,
+  with **Set up a provider** and **Later**. It is there on every screen, including a new session that has no
+  header yet and the Home view. **Later** hides it; setting a provider up ends it.
 - **Inside a session**, where the rings would be: a **Set up usage** button beside the context meter.
 
 They disappear as soon as one account reads. A provider that is configured but fails is not this case: its card
-stays with the reason. Turning the header rings off also turns off the in-session button; the composer card
-stays, because it is onboarding rather than a meter.
+stays with the reason. Turning the header rings off also turns off the in-session button; the strip stays, because
+it is onboarding rather than a meter.
+
+Why a strip and not a card under the composer: `new-session.composer.after` and `home.main` are not mounted on
+every build's home screen, while `window.bottom` is.
 
 ## Subscription usage settings page
 

@@ -3,6 +3,14 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.9.1 — 2026-12-16
+
+- The empty state moved to a full-width strip under the window (`window.bottom`), the one slot that is mounted on
+  every screen, including a new session with no header: it reads *Usage meters are on, but no provider is set up
+  yet*, offers **Set up a provider** and **Later**, and stops for good once an account reads.
+- `home.main` and `new-session.composer.after` did not draw on the build's new-session screen, so the card under
+  the composer is gone.
+
 ## 1.9.0 — 2026-12-16
 
 - A fresh install with no provider no longer looks dead: under the new-session composer a card says the meters

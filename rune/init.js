@@ -412,7 +412,7 @@ function setup(ctx) {
     const renaming = store.Memory("rename", { key: null });
     const nameEditor = ctx.CreateEditor("");
     // Which surfaces this user wants. Saved globally, so every window agrees.
-    const prefs = store.Value("prefs", { rings: true, plans: true, guides: false });
+    const prefs = store.Value("prefs", { rings: true, plans: true, guides: false, dismissSetup: false });
     const setPref = (key, value) => {
         const next = {};
         const cur = prefs.Get();
@@ -980,31 +980,31 @@ function setup(ctx) {
         },
     });
     ctx.AddSlot({
-        id: "setup-callout",
-        at: "new-session.composer.after",
+        id: "setup-strip",
+        at: "window.bottom",
         order: 1,
         render: (view) => {
-            if (!needsSetup(state.Get().report)) return null;
-            return ui.row({ key: "setup-callout", w: "full", justify: "center", px: 24, py: 10 }, [
-                ui.col({ key: "setup-callout-card", w: 760, maxW: "full", pad: 14, gap: 8, radius: 12, fill: "surface-1", border: "border-weak" }, [
-                    ui.row({ align: "center", gap: 8 }, [
-                        ui.icon("status", { size: 16, color: "status-warning" }),
-                        ui.text("Usage meters are on, but no provider is set up yet", { size: 13, weight: "semibold", color: "text-strong", grow: 1, wrap: true }),
-                    ]),
-                    ui.text(
-                        "Subscription usage is installed and has nothing to read. Add one account (Claude, ChatGPT, OpenDesign, NaN or Command Code) and its limits show up beside the context meter and in Settings.",
-                        { size: 11, color: "text-weak", wrap: true }),
-                    ui.row({ align: "center", gap: 8, mt: 2 }, [
-                        ui.button({
-                            text: "Set up a provider", variant: "primary", size: "small",
-                            onPress: view.Handler(() => { layout.OpenSettings("add"); }),
-                        }),
-                        ui.button({
-                            text: "What it reads", variant: "ghost", size: "small",
-                            onPress: view.Handler(() => { layout.OpenSettings("add"); }),
-                        }),
-                    ]),
-                ]),
+            // One strip under the whole window while nothing can be read: it is there on every screen,
+            // including a new session that has no header yet. Later hides it until the next launch of the
+            // plugin, and setting a provider up is what ends it for good.
+            if (!needsSetup(state.Get().report) || prefs.Get().dismissSetup === true) return null;
+            return ui.row({
+                key: "setup-strip", w: "full", align: "center", gap: 10, px: 14, py: 8,
+                fill: "surface-1", border: "border-weak",
+            }, [
+                ui.icon("status", { size: 15, color: "status-warning" }),
+                ui.text("Usage meters are on, but no provider is set up yet", { size: 12, weight: "semibold", color: "text-strong" }),
+                ui.text(
+                    "Add one account (Claude, ChatGPT, OpenDesign, NaN or Command Code) and its limits show up beside the context meter.",
+                    { size: 11, color: "text-weak", grow: 1, truncate: true }),
+                ui.button({
+                    text: "Set up a provider", variant: "primary", size: "small",
+                    onPress: view.Handler(() => { layout.OpenSettings("add"); }),
+                }),
+                ui.button({
+                    text: "Later", variant: "ghost", size: "small",
+                    onPress: view.Handler(() => { setPref("dismissSetup", true); }),
+                }),
             ]);
         },
     });
