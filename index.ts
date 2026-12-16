@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { Plugin } from "@opencode/plugin";
@@ -96,6 +96,17 @@ export default Plugin.define({
       }
     };
 
+    // The plugin's own release, read from the package it runs from, so the settings page never guesses.
+    const pluginVersion = (): string => {
+      try {
+        const raw = readFileSync(new URL("./package.json", import.meta.url), "utf8");
+        const parsed = JSON.parse(raw) as { version?: unknown };
+        return typeof parsed.version === "string" ? parsed.version : "unknown";
+      } catch {
+        return "unknown";
+      }
+    };
+
     // Whether the Codex CLI is on this machine: a binary on PATH, or its sign-in file.
     const codexInstalled = (): boolean => {
       const home = process.env.CODEX_HOME || join(homedir(), ".codex");
@@ -142,7 +153,7 @@ export default Plugin.define({
         else await ctx.storage.set(labelKey(provider, id), label);
         return { report: await withLabels(await collectUsage(collect, false)) };
       },
-      setup: async () => ({ openai: await openaiConnected(), codex: codexInstalled() }),
+      setup: async () => ({ openai: await openaiConnected(), codex: codexInstalled(), version: pluginVersion() }),
     });
 
     return () => {

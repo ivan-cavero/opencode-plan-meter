@@ -3,6 +3,14 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.8.0 — 2026-12-16
+
+- Settings > Subscription usage is now the plugin's control panel: an About block (release, app, contract, what it
+  reads, that it uploads nothing, GitHub), a switch for each surface (header rings, Plans panel, optional Providers
+  panel), and Usage beside Providers in two columns (stacked on a narrow window).
+- Cards and meters take their parent's width, so the columns stay even at any window size.
+- The header card shows a single Settings button when the Plans panel is off.
+
 ## 1.7.1 — 2026-12-16
 
 - Settings has one page for the plugin, **Subscription usage**, with the whole surface in order: **Usage** (the

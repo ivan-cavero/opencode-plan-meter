@@ -129,10 +129,15 @@ The plugin has one page of its own, *Settings → Subscription usage*, opened by
 header card, by the *Set up a usage provider* command, or from Settings search. It holds the whole plugin in one
 organized page:
 
-- **Usage**: the same account cards the Plans panel draws, at a wider size, with the pencil to rename an account.
-  **Refresh** reads every provider now.
-- **Detected**: what this machine already has, such as an OpenCode OpenAI sign-in or the Codex CLI.
-- **Providers**: one block
+- **About**: what the plugin reads, that nothing is uploaded and no history is kept, the release it runs, the
+  app and contract it runs on, and a GitHub button.
+- **Surfaces**: a switch for each thing the plugin adds — the header rings, the Plans panel, and an optional
+  Providers panel that repeats the guides beside a session. A switch turns the surface off everywhere, and the
+  command follows it.
+- **Usage and Providers**: side by side on a wide window, stacked on a narrow one. Usage is the same account
+  cards the Plans panel draws, with the pencil to rename an account and **Refresh** to read every provider now.
+- **Providers** (right column): **Detected** says what this machine already has, such as an OpenCode OpenAI
+  sign-in or the Codex CLI, then one block
 per provider: what it needs, the command that sets it up (`vela login`, `codex login`, `cmd login`, the NaN
 account script), how to give it several accounts, and **Copy AI prompt**. The copied prompt names the app
 (OpenCode Dev), this plugin (`usage-meter`), the config file and every step, so your coding agent can do the

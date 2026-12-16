@@ -132,8 +132,10 @@ const setupSchema = {
     openai: { type: "boolean" },
     /** The Codex CLI is installed or signed in on this machine. */
     codex: { type: "boolean" },
+    /** This plugin's own release, as its package states it. */
+    version: { type: "string" },
   },
-  required: ["openai", "codex"],
+  required: ["openai", "codex", "version"],
   additionalProperties: false,
 } as const;
 

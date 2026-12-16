@@ -89,13 +89,15 @@ function fmtCredits(n) {
 function meter(key, w, width, nowSeconds) {
     const used = clamp(toNumber(w.usedPct, 0), 0, 100);
     const left = Math.floor(100 - used);
-    const fillW = Math.max(0, Math.floor(width * used / 100));
+    // A numeric width draws in points; "full" lets the meter take its parent's width, for a card in a column.
+    const track = width === "full" ? "full" : width;
+    const fillW = width === "full" ? String(Math.max(0, Math.floor(used)) ) + "%" : Math.max(0, Math.floor(width * used / 100));
     return ui.col({ key: key, gap: 4, mt: 10 }, [
         ui.row({ align: "center" }, [
             ui.text(w.label != null ? w.label : "Limit", { size: 12, color: "text-weak", grow: 1, truncate: true }),
             ui.text("{1}% left", { size: 12, weight: "semibold", tabular: true }, left),
         ]),
-        ui.box({ w: width, h: 6, radius: 3, fill: "surface-3", clip: true }, [
+        ui.box({ w: track, h: 6, radius: 3, fill: "surface-3", clip: true }, [
             ui.box({ w: fillW, h: 6, radius: 3, fill: toneColor(used) }),
         ]),
         ui.text(untilText(w.resetsAt, nowSeconds), { size: 11, color: "text-weaker" }),
@@ -109,7 +111,7 @@ function meter(key, w, width, nowSeconds) {
 function card(account, width, nowSeconds, rename) {
     // Icon and tint come from the server (see PROVIDERS), so a new provider needs no change here.
     const iconColor = account.color != null ? ui.hex(account.color) : "text-strong";
-    const inner = Math.max(80, width - 24);
+    const inner = width === "full" ? "full" : Math.max(80, width - 24);
     const key = String(account.provider) + ":" + String(account.id);
     const editing = rename != null && rename.editing === key;
     const name = account.label != null ? account.label : String(account.id);
@@ -389,20 +391,34 @@ function setup(ctx) {
     const store = ctx.GetService("Store");
     const layout = ctx.GetService("Layout");
     const system = ctx.GetService("System");
+    const app = ctx.GetService("App");
     const state = store.Memory("state", { loading: false, report: null, error: null });
     // What OpenCode itself already knows: whether it holds an OpenAI sign-in the ChatGPT card can borrow.
-    const setupState = store.Memory("setup", { openai: null, codex: null });
+    const setupState = store.Memory("setup", { openai: null, codex: null, version: null });
     // Which guide's prompt was copied, so the button can say so for a couple of seconds.
     const copied = store.Memory("copied", { id: null });
     // The account whose name is being typed, as "provider:id", and the name typed into the one editor.
     const renaming = store.Memory("rename", { key: null });
     const nameEditor = ctx.CreateEditor("");
+    // Which surfaces this user wants. Saved globally, so every window agrees.
+    const prefs = store.Value("prefs", { rings: true, plans: true, guides: false });
+    const setPref = (key, value) => {
+        const next = {};
+        const cur = prefs.Get();
+        for (const k in cur) next[k] = cur[k];
+        next[key] = value;
+        prefs.Set(next);
+    };
 
     async function readSetup() {
         try {
             const res = await server.RequestAsync("POST", "/api/rpc/setup", { input: {} }, { server: "local", timeout: 20 });
             if (res != null && res.ok && res.json != null && res.json.output != null) {
-                setupState.Set({ openai: res.json.output.openai === true, codex: res.json.output.codex === true });
+                setupState.Set({
+                    openai: res.json.output.openai === true,
+                    codex: res.json.output.codex === true,
+                    version: typeof res.json.output.version === "string" ? res.json.output.version : null,
+                });
             }
         } catch {
             // The server can be starting: the panel keeps what it knew last.
@@ -465,10 +481,12 @@ function setup(ctx) {
         }
     });
 
-    // Opt-in: reachable from its command and the header card, never listed in the side panel's + menu.
+    // Opt-in: reachable from its command and the header card, never listed in the side panel's + menu, and
+    // withdrawn entirely while Settings > Subscription usage turns it off.
     ctx.AddPanel({
         id: "main",
         title: "Plans",
+        enabled: () => prefs.Get().plans,
         launcher: false,
         description: "OpenDesign, Claude, NaN, ChatGPT and Command Code allowances",
         icon: "status",
@@ -546,136 +564,221 @@ function setup(ctx) {
             const s = state.Get();
             const setup = setupState.Get();
             const mark = copied.Get();
+            const now = Math.floor(system.Now() / 1000);
             const body = [];
 
-            body.push(ui.text(
-                "Usage lists what each account has left. Providers is what a provider needs, the command that sets it up, how to add more accounts, and a prompt your AI agent can run for you.",
-                { size: 11, color: "text-weak", wrap: true }));
-
-            // --- Usage: the same cards the Plans panel draws, at this page's own width.
-            const all = s.report != null ? s.report.accounts : null;
-            const shownCards = all != null ? all.filter((a) => a.configured !== false) : [];
-            const nameWidth = 620;
-            body.push(ui.row({ key: "hub-head", align: "center", gap: 8, mt: 6 }, [
-                ui.text("USAGE", { size: 10, weight: "semibold", color: "text-weaker", grow: 1 }),
+            // --- About: what this plugin is, how it works and what it never does.
+            const version = setup.version != null ? setup.version : "1.x";
+            body.push(ui.col({ key: "about", pad: 14, gap: 8, radius: 12, fill: "surface-1", border: "border-weak" }, [
+                ui.row({ align: "center", gap: 8 }, [
+                    ui.icon("status", { size: 16, color: "icon-base" }),
+                    ui.text("Subscription usage", { size: 14, weight: "semibold", color: "text-strong", grow: 1 }),
+                    ui.pill({ text: "v" + version }),
+                ]),
                 ui.text(
-                    shownCards.length === 1 ? "1 account" : String(shownCards.length) + " accounts",
-                    { size: 11, color: "text-weaker" }),
-                ui.button({
-                    text: "Refresh", variant: "ghost", size: "small",
-                    onPress: view.Handler(() => { task.spawn(refresh, true); }),
-                }),
-            ]));
-            if (shownCards.length > 0) {
-                for (let i = 0; i < shownCards.length; i++) {
-                    const account = shownCards[i];
-                    body.push(card(account, nameWidth, Math.floor(system.Now() / 1000), {
-                        editing: renaming.Get().key,
-                        editor: nameEditor,
-                        onStart: view.Handler(() => {
-                            renaming.Set({ key: String(account.provider) + ":" + String(account.id) });
-                            nameEditor.SetText(account.label != null ? account.label : "");
-                            task.spawn(async () => {
-                                await task.wait(0.05);
-                                nameEditor.Focus();
-                            });
-                        }),
-                        onCancel: view.Handler(() => { renaming.Set({ key: null }); }),
-                        onSave: view.Handler(() => {
-                            const typed = nameEditor.Text();
-                            renaming.Set({ key: null });
-                            task.spawn(() => renameAccount(account, typed));
-                        }),
-                        onSubmit: view.Handler((event) => {
-                            const typed = event != null && typeof event.text === "string" ? event.text : nameEditor.Text();
-                            renaming.Set({ key: null });
-                            task.spawn(() => renameAccount(account, typed));
-                        }),
-                    }));
-                }
-            } else if (s.report != null) {
-                body.push(ui.text("No provider is set up yet. Its steps are below.", { size: 12, color: "text-weak", wrap: true }));
-            } else {
-                body.push(ui.text("Reading the first report…", { size: 12, color: "text-weaker" }));
-            }
-            body.push(ui.divider({ key: "hub-div", mt: 10, mb: 4 }));
-
-            const notes = detectionNotes(setup);
-            if (setup.openai === null) {
-                body.push(ui.text("Checking this machine…", { key: "checking", size: 11, color: "text-weaker" }));
-            } else if (notes.length > 0) {
-                body.push(ui.text("DETECTED", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
-                for (let ni = 0; ni < notes.length; ni++) {
-                    const n = notes[ni];
-                    body.push(ui.row({ key: "note:" + n.id, pad: 10, gap: 10, radius: 10, fill: "surface-2", border: "border-weak" }, [
-                        ui.icon(n.icon, { size: 16, color: n.tone }),
-                        ui.col({ gap: 3, grow: 1 }, [
-                            ui.text(n.title, { size: 12, weight: "semibold", color: "text-strong", wrap: true }),
-                            ui.text(n.text, { size: 11, color: "text-weak", wrap: true }),
-                        ]),
-                    ]));
-                }
-                body.push(ui.text("PROVIDERS", { size: 10, weight: "semibold", color: "text-weaker", mt: 6 }));
-            } else {
-                body.push(ui.text("PROVIDERS", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
-            }
-
-            for (let gi = 0; gi < PROVIDER_GUIDES.length; gi++) {
-                const g = PROVIDER_GUIDES[gi];
-                const st = providerState(s.report, g.id);
-                let status = "Not set up";
-                let tone = "text-weaker";
-                if (st.ready > 0) {
-                    status = st.ready === 1 ? "1 account" : String(st.ready) + " accounts";
-                    tone = "status-success";
-                } else if (st.failed > 0) {
-                    status = "Needs attention";
-                    tone = "status-danger";
-                } else if (g.id === "chatgpt" && setup.openai === true) {
-                    status = "Available via OpenCode";
-                    tone = "status-info";
-                }
-
-                const bits = [
-                    ui.row({ align: "center", gap: 8 }, [
-                        ui.icon(g.icon, { size: 16, color: "icon-base" }),
-                        ui.text(g.label, { size: 13, weight: "semibold", color: "text-strong", grow: 1 }),
-                        ui.text(status, { size: 11, color: tone }),
-                    ]),
-                    ui.text(g.summary, { size: 11, color: "text-weak", wrap: true }),
-                    ui.divider({ key: "d1:" + g.id, mt: 2, mb: 2 }),
-                    ui.text("YOU NEED", { size: 10, weight: "semibold", color: "text-weaker" }),
-                ];
-                for (let ni = 0; ni < g.needs.length; ni++) {
-                    bits.push(ui.text("• " + g.needs[ni], { size: 11, color: "text-weak", wrap: true }));
-                }
-                bits.push(ui.text("SET UP", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
-                bits.push(ui.col({ key: "cmd:" + g.id, pad: 8, radius: 8, fill: "surface-2" }, [
-                    ui.text(g.setup, { size: 11, mono: true, color: "text-base", wrap: true }),
-                ]));
-                bits.push(ui.text("MORE ACCOUNTS", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
-                bits.push(ui.text(g.accounts, { size: 11, color: "text-weak", wrap: true }));
-                bits.push(ui.button({
-                    text: mark.id === g.id ? "Prompt copied" : "Copy AI prompt",
-                    variant: "outline",
-                    size: "small",
-                    mt: 6,
-                    onPress: view.Handler(() => {
-                        system.CopyText(aiPrompt(g));
-                        copied.Set({ id: g.id });
-                        task.spawn(async () => {
-                            await task.wait(2);
-                            if (copied.Get().id === g.id) copied.Set({ id: null });
-                        });
+                    "Reads each provider's own usage API with the account you already have, and shows what is left " +
+                    "in the session header and here. It asks a provider only for its allowance: percentages, reset " +
+                    "times, plan names and wallet. Nothing is uploaded, no usage history is kept, and it never touches " +
+                    "another provider's data.",
+                    { size: 11, color: "text-weak", wrap: true }),
+                ui.row({ align: "center", gap: 8, mt: 2 }, [
+                    ui.text("Private: reads stay between this machine and your providers. No telemetry.", { size: 11, color: "text-weaker", grow: 1, wrap: true }),
+                    ui.button({
+                        text: "GitHub", variant: "outline", size: "small",
+                        onPress: view.Handler(() => { system.OpenExternal("https://github.com/ivan-cavero/opencode-plan-meter"); }),
                     }),
-                }));
-                body.push(ui.col({ key: "guide:" + g.id, pad: 14, gap: 6, radius: 12, fill: "surface-1", border: "border-weak" }, bits));
+                ]),
+                ui.text(
+                    "OpenCode " + String(app.Version) + " · " + String(app.Channel) + " · window plugin contract " + String(ctx.contract),
+                    { size: 11, color: "text-weaker" }),
+            ]));
+
+            // --- Surfaces: what the plugin adds to the app, each one optional.
+            const pref = prefs.Get();
+            const sw = (key, title, detail) => ui.col({ key: "sw:" + key, pad: 10, gap: 2, radius: 10, fill: "surface-2" }, [
+                ui.row({ align: "center", gap: 10 }, [
+                    ui.col({ gap: 2, grow: 1 }, [
+                        ui.text(title, { size: 12, weight: "semibold", color: "text-strong" }),
+                        ui.text(detail, { size: 11, color: "text-weak", wrap: true }),
+                    ]),
+                    ui.switch({
+                        key: "switch:" + key,
+                        checked: pref[key] === true,
+                        onChange: view.Handler((event) => { setPref(key, event.checked === true); }),
+                    }),
+                ]),
+            ]);
+            body.push(ui.text("SURFACES", { size: 10, weight: "semibold", color: "text-weaker", mt: 6 }));
+            body.push(sw("rings", "Header rings", "The account marks and the card beside the context meter."));
+            body.push(sw("plans", "Plans panel", "A side panel with every account. Reachable from the header card and Cmd/Ctrl+Shift+U; never added to the side panel's + menu."));
+            body.push(sw("guides", "Providers panel", "The setup guides as a side panel too, for keeping them open while you run the commands."));
+
+            // --- Usage and providers side by side on a wide window, stacked on a narrow one.
+            const wide = !layout.Narrow();
+            const cardWidth = "full";
+            const usageColumn = ui.col({ key: "col-usage", gap: 10, grow: 1, minW: 0 }, usageSection(view, s, now, props, cardWidth));
+            const guidesColumn = ui.col({ key: "col-guides", gap: 10, grow: 1, minW: 0 }, guidesSection(view, s, setup));
+            body.push(ui.divider({ key: "hub-div", mt: 4, mb: 2 }));
+            if (wide) {
+                body.push(ui.row({ key: "hub-columns", gap: 16, align: "start", w: "full" }, [usageColumn, guidesColumn]));
+            } else {
+                body.push(usageColumn);
+                body.push(ui.divider({ key: "hub-div-2", mt: 6, mb: 2 }));
+                body.push(guidesColumn);
             }
 
             body.push(ui.text("Options live under plugins[0].options in ~/.config/opencode/opencode.json, and the OpenCode server reloads it. After a change to rune/, approve Subscription usage again in Settings > Extensions > Plugins.",
                 { size: 11, color: "text-weaker", wrap: true, mt: 4 }));
 
-            return ui.col({ pad: 4, gap: 10 }, body);
+            return ui.col({ pad: 4, gap: 10, maxW: 1100 }, body);
+        },
+    });
+
+    // The usage half of the page: what each account has left, with the same cards the Plans panel draws.
+    function usageSection(view, s, now, props, cardWidth) {
+        const out = [];
+        const all = s.report != null ? s.report.accounts : null;
+        const shownCards = all != null ? all.filter((a) => a.configured !== false) : [];
+        const width = cardWidth != null ? cardWidth : 600;
+        out.push(ui.row({ key: "hub-head", align: "center", gap: 8 }, [
+            ui.text("USAGE", { size: 10, weight: "semibold", color: "text-weaker", grow: 1 }),
+            ui.text(shownCards.length === 1 ? "1 account" : String(shownCards.length) + " accounts", { size: 11, color: "text-weaker" }),
+            ui.button({
+                text: "Refresh", variant: "ghost", size: "small",
+                onPress: view.Handler(() => { task.spawn(refresh, true); }),
+            }),
+        ]));
+        if (shownCards.length > 0) {
+            for (let i = 0; i < shownCards.length; i++) {
+                const account = shownCards[i];
+                out.push(card(account, width, now, {
+                    editing: renaming.Get().key,
+                    editor: nameEditor,
+                    onStart: view.Handler(() => {
+                        renaming.Set({ key: String(account.provider) + ":" + String(account.id) });
+                        nameEditor.SetText(account.label != null ? account.label : "");
+                        task.spawn(async () => {
+                            await task.wait(0.05);
+                            nameEditor.Focus();
+                        });
+                    }),
+                    onCancel: view.Handler(() => { renaming.Set({ key: null }); }),
+                    onSave: view.Handler(() => {
+                        const typed = nameEditor.Text();
+                        renaming.Set({ key: null });
+                        task.spawn(() => renameAccount(account, typed));
+                    }),
+                    onSubmit: view.Handler((event) => {
+                        const typed = event != null && typeof event.text === "string" ? event.text : nameEditor.Text();
+                        renaming.Set({ key: null });
+                        task.spawn(() => renameAccount(account, typed));
+                    }),
+                }));
+            }
+        } else if (s.report != null) {
+            out.push(ui.text("No provider is set up yet. Its steps are on the right.", { size: 12, color: "text-weak", wrap: true }));
+        } else {
+            out.push(ui.text("Reading the first report…", { size: 12, color: "text-weaker" }));
+        }
+        return out;
+    }
+
+    // The setup half: what this machine has, then one block per provider.
+    function guidesSection(view, s, setup) {
+        const out = [];
+        const notes = detectionNotes(setup);
+        if (setup.openai === null) {
+            out.push(ui.text("Checking this machine…", { key: "checking", size: 11, color: "text-weaker" }));
+        } else if (notes.length > 0) {
+            out.push(ui.text("DETECTED", { size: 10, weight: "semibold", color: "text-weaker" }));
+            for (let ni = 0; ni < notes.length; ni++) {
+                const n = notes[ni];
+                out.push(ui.row({ key: "note:" + n.id, pad: 10, gap: 10, radius: 10, fill: "surface-2", border: "border-weak" }, [
+                    ui.icon(n.icon, { size: 16, color: n.tone }),
+                    ui.col({ gap: 3, grow: 1 }, [
+                        ui.text(n.title, { size: 12, weight: "semibold", color: "text-strong", wrap: true }),
+                        ui.text(n.text, { size: 11, color: "text-weak", wrap: true }),
+                    ]),
+                ]));
+            }
+        }
+        out.push(ui.text("PROVIDERS", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
+        for (let gi = 0; gi < PROVIDER_GUIDES.length; gi++) {
+            out.push(guideBlock(view, s, setup, PROVIDER_GUIDES[gi]));
+        }
+        return out;
+    }
+
+    // One provider's block, shared by the page and the optional Providers panel.
+    function guideBlock(view, s, setup, g) {
+        const mark = copied.Get();
+        const st = providerState(s.report, g.id);
+        let status = "Not set up";
+        let tone = "text-weaker";
+        if (st.ready > 0) {
+            status = st.ready === 1 ? "1 account" : String(st.ready) + " accounts";
+            tone = "status-success";
+        } else if (st.failed > 0) {
+            status = "Needs attention";
+            tone = "status-danger";
+        } else if (g.id === "chatgpt" && setup.openai === true) {
+            status = "Available via OpenCode";
+            tone = "status-info";
+        }
+        const bits = [
+            ui.row({ align: "center", gap: 8 }, [
+                ui.icon(g.icon, { size: 16, color: "icon-base" }),
+                ui.text(g.label, { size: 13, weight: "semibold", color: "text-strong", grow: 1 }),
+                ui.text(status, { size: 11, color: tone }),
+            ]),
+            ui.text(g.summary, { size: 11, color: "text-weak", wrap: true }),
+            ui.divider({ key: "d1:" + g.id, mt: 2, mb: 2 }),
+            ui.text("YOU NEED", { size: 10, weight: "semibold", color: "text-weaker" }),
+        ];
+        for (let ni = 0; ni < g.needs.length; ni++) {
+            bits.push(ui.text("• " + g.needs[ni], { size: 11, color: "text-weak", wrap: true }));
+        }
+        bits.push(ui.text("SET UP", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
+        bits.push(ui.col({ key: "cmd:" + g.id, pad: 8, radius: 8, fill: "surface-2" }, [
+            ui.text(g.setup, { size: 11, mono: true, color: "text-base", wrap: true }),
+        ]));
+        bits.push(ui.text("MORE ACCOUNTS", { size: 10, weight: "semibold", color: "text-weaker", mt: 4 }));
+        bits.push(ui.text(g.accounts, { size: 11, color: "text-weak", wrap: true }));
+        bits.push(ui.button({
+            text: mark.id === g.id ? "Prompt copied" : "Copy AI prompt",
+            variant: "outline",
+            size: "small",
+            mt: 6,
+            onPress: view.Handler(() => {
+                system.CopyText(aiPrompt(g));
+                copied.Set({ id: g.id });
+                task.spawn(async () => {
+                    await task.wait(2);
+                    if (copied.Get().id === g.id) copied.Set({ id: null });
+                });
+            }),
+        }));
+        return ui.col({ key: "guide:" + g.id, pad: 14, gap: 6, radius: 12, fill: "surface-1", border: "border-weak" }, bits);
+    }
+
+    // The Providers panel: the same guides, for keeping them open beside a session.
+    ctx.AddPanel({
+        id: "providers",
+        title: "Providers",
+        description: "Setup guides for every provider Plan Meter can read",
+        icon: "plus",
+        launcher: false,
+        width: 420,
+        enabled: () => prefs.Get().guides,
+        render: (view, props) => {
+            const s = state.Get();
+            const setup = setupState.Get();
+            const body = [];
+            body.push(ui.text("DETECTED and every provider's steps, the same as Settings > Subscription usage.",
+                { size: 11, color: "text-weaker", wrap: true }));
+            const section = guidesSection(view, s, setup);
+            for (let i = 0; i < section.length; i++) body.push(section[i]);
+            return ui.col({ pad: 12, gap: 10, h: "full", scrollY: true }, body);
         },
     });
 
@@ -778,16 +881,23 @@ function setup(ctx) {
                 ]),
                 list,
                 ui.divider({ key: "card-actions-div", mt: 2, mb: 2 }),
-                ui.row({ gap: 8, mt: 2 }, [
-                    ui.button({
-                        text: "Add provider", variant: "primary", size: "small", grow: 1,
-                        onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenSettings("add"); }),
-                    }),
-                    ui.button({
-                        text: "Open Plans panel", variant: "outline", size: "small", grow: 1,
-                        onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("main"); }),
-                    }),
-                ]),
+                ui.row({ gap: 8, mt: 2 }, prefs.Get().plans
+                    ? [
+                        ui.button({
+                            text: "Add provider", variant: "primary", size: "small", grow: 1,
+                            onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenSettings("add"); }),
+                        }),
+                        ui.button({
+                            text: "Open Plans panel", variant: "outline", size: "small", grow: 1,
+                            onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("main"); }),
+                        }),
+                    ]
+                    : [
+                        ui.button({
+                            text: "Settings", variant: "primary", size: "small", grow: 1,
+                            onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenSettings("add"); }),
+                        }),
+                    ]),
             ]),
         ]);
     }
@@ -844,13 +954,19 @@ function setup(ctx) {
     }
 
     // In the session header, beside the context meter.
-    ctx.AddSlot({ id: "ring", at: "session.header", order: RING_ORDER, render: (view, props) => ringNode(view, props, false, false) });
+    ctx.AddSlot({
+        id: "ring",
+        at: "session.header",
+        order: RING_ORDER,
+        render: (view, props) => (prefs.Get().rings ? ringNode(view, props, false, false) : null),
+    });
 
     ctx.AddCommand({
         id: "open",
         title: "Open usage panel",
         bind: "mod+shift+u",
         suggested: true,
+        enabled: () => prefs.Get().plans,
         run: () => { layout.OpenPanel("main"); },
     });
     ctx.AddCommand({
