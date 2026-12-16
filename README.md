@@ -111,7 +111,8 @@ app update that rewrites them asks again. Choose **Enable**. The prompt lists th
 capabilities it requests; Plan Meter asks only for `server-write`, because the panel posts to its own server's
 `usage.report` RPC. If no prompt appears, open *Settings → Extensions → Plugins → Subscription usage* and
 press **Reload**. Then click the rings in the session header, press **Ctrl+Shift+U** (the *Open usage panel*
-command), or run *Settings → Usage providers* (**Ctrl+Shift+Y**). No panel is added to the side panel's **+** menu.
+command), or open *Settings → Subscription usage* (**Ctrl+Shift+Y**). No panel is added to the side panel's **+**
+menu.
 
 To remove it: `node scripts/uninstall.mjs` (or `./scripts/uninstall.ps1` on Windows).
 
@@ -122,10 +123,16 @@ To remove it: `node scripts/uninstall.mjs` (or `./scripts/uninstall.ps1` on Wind
    `ln -s "<repo>/rune" ~/.local/share/rune-opencode/plugins/usage-meter` (Linux), or
    `New-Item -ItemType Junction -Path "$env:APPDATA\rune-opencode\plugins\usage-meter" -Target "<repo>\rune"` (Windows).
 
-## Usage providers settings page
+## Subscription usage settings page
 
-The **Add provider** button in the header card (and the *Set up a usage provider* command) opens the plugin's
-own settings page, *Settings → Usage providers*, with one block
+The plugin has one page of its own, *Settings → Subscription usage*, opened by the **Add provider** button in the
+header card, by the *Set up a usage provider* command, or from Settings search. It holds the whole plugin in one
+organized page:
+
+- **Usage**: the same account cards the Plans panel draws, at a wider size, with the pencil to rename an account.
+  **Refresh** reads every provider now.
+- **Detected**: what this machine already has, such as an OpenCode OpenAI sign-in or the Codex CLI.
+- **Providers**: one block
 per provider: what it needs, the command that sets it up (`vela login`, `codex login`, `cmd login`, the NaN
 account script), how to give it several accounts, and **Copy AI prompt**. The copied prompt names the app
 (OpenCode Dev), this plugin (`usage-meter`), the config file and every step, so your coding agent can do the
@@ -135,7 +142,7 @@ Each block also reports what the last read found — `1 account`, `Needs attenti
 panel flags an OpenCode OpenAI sign-in, which the ChatGPT card already borrows without a file or key.
 
 A provider with no credential source at all reports `configured: false` and no longer draws a warning card: it
-is left out of the Plans panel and the header card, and the Usage providers page is where its steps live. A
+is left out of the Plans panel and the header card, and the Subscription usage page is where its steps live. A
 provider that is set up but fails to read still shows its card, with the reason.
 
 ## Renaming accounts
@@ -222,7 +229,7 @@ With no `chatgptAccounts` there is one default ChatGPT card. How to sign each ac
 | --- | --- |
 | No **Plans** entry in the + menu | Check *Settings → Extensions → Plugins* lists **Subscription usage** and that it is on. Make sure the link in OpenCode Dev's plugin folder exists (see Install), then restart the app. |
 | No **Plans** entry right after an app update | The app forgot its approval of the plugin's files: *Settings → Extensions → Plugins → Subscription usage* → **Enable**. Third-party plugins never run untrusted, and the approval covers the exact files only. |
-| Plans is empty although a provider is installed | A provider with no credential source is hidden on purpose (it read `configured: false`): open *Settings → Usage providers* and follow its steps, or press **Refresh** after finishing them. |
+| Plans is empty although a provider is installed | A provider with no credential source is hidden on purpose (it read `configured: false`): open *Settings → Subscription usage* and follow its steps, or press **Refresh** after finishing them. |
 | The panel opens but every card says the request was denied | The manifest lost `capabilities = ["server-write"]`: on contract 1.20+ a third-party plugin is default-deny, and its POST to the `usage.report` RPC is refused without it. Restore the shipped `rune/plugin.toml`. |
 | "Could not read usage" in red | The server part is not loaded: `opencode plugin list` must show `usage-panel`. |
 | Claude card says the token expired | Open Claude Code once; it refreshes its own sign-in. Plan Meter never refreshes tokens itself. |

@@ -535,9 +535,13 @@ function setup(ctx) {
     // It is the plugin's own settings page, not a side panel: setup is configuration, not usage.
     ctx.AddSettingsPage({
         id: "add",
-        title: "Usage providers",
-        description: "Each provider's steps, commands and a prompt for your AI agent",
-        icon: "plus",
+        title: "Subscription usage",
+        description: "Accounts, allowance and provider setup in one page",
+        icon: "status",
+        entries: [
+            { id: "usage", title: "Usage", description: "Every account's allowance, resets and wallet", keywords: "plans limits meters accounts" },
+            { id: "providers", title: "Providers", description: "What each provider needs and how to add one", keywords: "setup add provider login install api key" },
+        ],
         render: (view, props) => {
             const s = state.Get();
             const setup = setupState.Get();
@@ -545,8 +549,56 @@ function setup(ctx) {
             const body = [];
 
             body.push(ui.text(
-                "Each card reads one account. Below is what a provider needs, the command that sets it up, how to add more accounts, and a prompt your AI agent can run for you.",
+                "Usage lists what each account has left. Providers is what a provider needs, the command that sets it up, how to add more accounts, and a prompt your AI agent can run for you.",
                 { size: 11, color: "text-weak", wrap: true }));
+
+            // --- Usage: the same cards the Plans panel draws, at this page's own width.
+            const all = s.report != null ? s.report.accounts : null;
+            const shownCards = all != null ? all.filter((a) => a.configured !== false) : [];
+            const nameWidth = 620;
+            body.push(ui.row({ key: "hub-head", align: "center", gap: 8, mt: 6 }, [
+                ui.text("USAGE", { size: 10, weight: "semibold", color: "text-weaker", grow: 1 }),
+                ui.text(
+                    shownCards.length === 1 ? "1 account" : String(shownCards.length) + " accounts",
+                    { size: 11, color: "text-weaker" }),
+                ui.button({
+                    text: "Refresh", variant: "ghost", size: "small",
+                    onPress: view.Handler(() => { task.spawn(refresh, true); }),
+                }),
+            ]));
+            if (shownCards.length > 0) {
+                for (let i = 0; i < shownCards.length; i++) {
+                    const account = shownCards[i];
+                    body.push(card(account, nameWidth, Math.floor(system.Now() / 1000), {
+                        editing: renaming.Get().key,
+                        editor: nameEditor,
+                        onStart: view.Handler(() => {
+                            renaming.Set({ key: String(account.provider) + ":" + String(account.id) });
+                            nameEditor.SetText(account.label != null ? account.label : "");
+                            task.spawn(async () => {
+                                await task.wait(0.05);
+                                nameEditor.Focus();
+                            });
+                        }),
+                        onCancel: view.Handler(() => { renaming.Set({ key: null }); }),
+                        onSave: view.Handler(() => {
+                            const typed = nameEditor.Text();
+                            renaming.Set({ key: null });
+                            task.spawn(() => renameAccount(account, typed));
+                        }),
+                        onSubmit: view.Handler((event) => {
+                            const typed = event != null && typeof event.text === "string" ? event.text : nameEditor.Text();
+                            renaming.Set({ key: null });
+                            task.spawn(() => renameAccount(account, typed));
+                        }),
+                    }));
+                }
+            } else if (s.report != null) {
+                body.push(ui.text("No provider is set up yet. Its steps are below.", { size: 12, color: "text-weak", wrap: true }));
+            } else {
+                body.push(ui.text("Reading the first report…", { size: 12, color: "text-weaker" }));
+            }
+            body.push(ui.divider({ key: "hub-div", mt: 10, mb: 4 }));
 
             const notes = detectionNotes(setup);
             if (setup.openai === null) {

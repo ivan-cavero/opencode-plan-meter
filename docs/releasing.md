@@ -59,4 +59,4 @@ covers the plugin's files as they are. A user who wants no prompts at all pins a
 - A plugin whose `os` leaves out the platform does not run and keeps its row with "Not available on this system".
 - `opencode plugin list` shows each package with source, version and whether it is outdated.
 - The Plans panel shows a provider that is set up but unreadable as a card with the reason; a provider with no
-  credential source at all is hidden and lives in Settings › Usage providers.
+  credential source at all is hidden and lives in Settings › Subscription usage.

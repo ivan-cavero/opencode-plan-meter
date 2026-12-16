@@ -3,6 +3,12 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.7.1 — 2026-12-16
+
+- Settings has one page for the plugin, **Subscription usage**, with the whole surface in order: **Usage** (the
+  account cards, rename and Refresh), **Detected** (OpenCode's OpenAI sign-in, the Codex CLI) and **Providers**
+  (the setup guides). Settings search matches Usage and Providers.
+
 ## 1.7.0 — 2026-12-16
 
 - Both halves ship as one package: `package.json` exports `.` (server) and `./gui-experimental` pointing at
