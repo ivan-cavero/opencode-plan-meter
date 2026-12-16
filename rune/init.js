@@ -465,9 +465,11 @@ function setup(ctx) {
         }
     });
 
+    // Opt-in: reachable from its command and the header card, never listed in the side panel's + menu.
     ctx.AddPanel({
         id: "main",
         title: "Plans",
+        launcher: false,
         description: "OpenDesign, Claude, NaN, ChatGPT and Command Code allowances",
         icon: "status",
         width: 340,
@@ -521,7 +523,7 @@ function setup(ctx) {
                     }));
                 }
             } else if (!s.loading && s.report != null) {
-                body.push(ui.text("No provider is set up yet. Open Add provider for the steps each card needs.", { key: "empty", size: 12, color: "text-weak", wrap: true }));
+                body.push(ui.text("No provider is set up yet. Set a provider up in Settings > Usage providers, or press its shortcut.", { key: "empty", size: 12, color: "text-weak", wrap: true }));
             } else if (s.report == null) {
                 body.push(ui.shimmer("Reading your allowances…", { key: "loading", size: 12 }));
             }
@@ -530,20 +532,18 @@ function setup(ctx) {
     });
 
     // Every provider Plan Meter can read, how to give it an account, and a prompt to hand to an agent.
-    // The cards show what the last report says: an account reads, or the provider still needs setting up.
-    ctx.AddPanel({
+    // It is the plugin's own settings page, not a side panel: setup is configuration, not usage.
+    ctx.AddSettingsPage({
         id: "add",
-        title: "Add provider",
+        title: "Usage providers",
         description: "Each provider's steps, commands and a prompt for your AI agent",
         icon: "plus",
-        width: 420,
         render: (view, props) => {
             const s = state.Get();
             const setup = setupState.Get();
             const mark = copied.Get();
             const body = [];
 
-            body.push(ui.text("Add a provider", { size: 14, weight: "semibold", color: "text-strong" }));
             body.push(ui.text(
                 "Each card reads one account. Below is what a provider needs, the command that sets it up, how to add more accounts, and a prompt your AI agent can run for you.",
                 { size: 11, color: "text-weak", wrap: true }));
@@ -623,7 +623,7 @@ function setup(ctx) {
             body.push(ui.text("Options live under plugins[0].options in ~/.config/opencode/opencode.json, and the OpenCode server reloads it. After a change to rune/, approve Subscription usage again in Settings > Extensions > Plugins.",
                 { size: 11, color: "text-weaker", wrap: true, mt: 4 }));
 
-            return ui.col({ pad: 12, gap: 10, h: "full", scrollY: true }, body);
+            return ui.col({ pad: 4, gap: 10 }, body);
         },
     });
 
@@ -729,7 +729,7 @@ function setup(ctx) {
                 ui.row({ gap: 8, mt: 2 }, [
                     ui.button({
                         text: "Add provider", variant: "primary", size: "small", grow: 1,
-                        onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("add"); }),
+                        onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenSettings("add"); }),
                     }),
                     ui.button({
                         text: "Open Plans panel", variant: "outline", size: "small", grow: 1,
@@ -803,8 +803,10 @@ function setup(ctx) {
     });
     ctx.AddCommand({
         id: "add-provider",
-        title: "Add a provider",
-        run: () => { layout.OpenPanel("add"); },
+        title: "Set up a usage provider",
+        description: "Steps, commands and a prompt for every provider Plan Meter can read",
+        bind: "mod+shift+y",
+        run: () => { layout.OpenSettings("add"); },
     });
     ctx.AddCommand({
         id: "refresh",

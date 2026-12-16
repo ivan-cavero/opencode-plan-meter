@@ -50,12 +50,17 @@ both the rings and the card (`closeSoon`).
 - Persisted stores must be declared in `plugin.toml` (`[[stores]]`).
 - The header card lists only `ringAccounts` — accounts with a 5-hour or weekly window. A wallet-only account or a
   provider with no credentials has nothing to draw in the header, and its note belongs to the Plans panel.
-- The **Add provider** panel (`id: "add"`) is data, not code: `PROVIDER_GUIDES` at the top of `init.js` holds each
+- Both contributions are opt-in. `PanelSpec.launcher: false` keeps the Plans panel out of the **+** menu and the
+  New tab view, and the *Open usage panel* command still opens it. Add provider is not a panel at all: it is
+  `ctx.AddSettingsPage({ id: "add" })`, opened with `Layout.OpenSettings("add")` from the card button and from the
+  *Set up a usage provider* command (`bind: "mod+shift+y"`). Both commands show in *Settings → Shortcuts*, so the
+  user rebinds them there; a plugin never overrides what the user bound.
+- The **Usage providers** page (`id: "add"`) is data, not code: `PROVIDER_GUIDES` at the top of `init.js` holds each
   provider's summary, needs, setup command, multi-account note and agent steps; `aiPrompt()` composes the text the
   **Copy AI prompt** button puts on the clipboard with `System.CopyText` (writing the clipboard needs no capability;
   reading it does).
 - A report account with `configured: false` has no credential source at all. It is hidden from the Plans panel and
-  from `ringAccounts` instead of drawn as a warning, so setup guidance lives only in the Add provider panel.
+  from `ringAccounts` instead of drawn as a warning, so setup guidance lives only in the Usage providers page.
 - Renaming lives in the Plans panel: one `ctx.CreateEditor("")` at setup is the single name field, and
   `store.Memory("rename", { key: null })` holds the `provider:id` being typed. The card draws that field
   in place of its header row while it is the one being edited, and the server's `rename` RPC answers with
