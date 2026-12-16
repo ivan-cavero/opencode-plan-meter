@@ -1,6 +1,6 @@
 {
   "name": "opencode-plan-meter",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "description": "Subscription allowance meters (OpenDesign, Claude, NaN, ChatGPT, Command Code) as a side panel in OpenCode Rune",
@@ -11,7 +11,8 @@
   },
   "exports": {
     ".": "./index.ts",
-    "./rpc": "./rpc.ts"
+    "./rpc": "./rpc.ts",
+    "./gui-experimental": "./rune/plugin.toml"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -28,5 +29,14 @@
   },
   "engines": {
     "node": ">=18"
-  }
+  },
+  "files": [
+    "index.ts",
+    "rpc.ts",
+    "src",
+    "rune",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ]
 }

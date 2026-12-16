@@ -70,6 +70,23 @@ both the rings and the card (`closeSoon`).
   ask for, so the cap is a constant tuned to the shortest supported pane (~340 pt of list); the title, the auto
   row and the "Open Plans panel" button stay outside the scrolling list so they never move.
 
+## Two install routes
+
+| Route | Entry | Updates |
+| --- | --- | --- |
+| Folder | `<data>/plugins/usage-meter` linked to this repo's `rune/`, plus the server half in `opencode.json` | None: the app keeps the approval against the files' SHA-256, so any edit asks **Enable** again |
+| Package | one entry in `opencode.json`: `opencode-plan-meter@^1.7.0`, `github:...#main`, or the local directory | A spec that names what to follow is checked on startup and every 24 hours, installed and reloaded; a version that fails to load keeps the previous one |
+| Development | `--plugin-dir <repo>/rune` | The app runs it without asking, and reloads on save with `--plugin-hot` |
+
+`package.json` exports both halves: `.` is `index.ts` (the server) and `./gui-experimental` points at `rune/plugin.toml`.
+The app resolves that manifest to its own directory, so the `rune/` folder beside it is the plugin's folder, and the
+revision it records is a hash of the package version and the manifest. `GET /api/plugin/gui?id=usage-panel` answers
+`{ directory, manifest, revision, options }` for exactly that entry, which is what the desktop's main process reads.
+
+A `./gui-experimental` that points at a `.cjs` bundle is this build's legacy path and is rejected. The Solid SDK under
+`@opencode/plugin/gui` documented at opencode.ai is newer than the app build this repo targets, so the manifest is the
+supported target here.
+
 ## Manifest, capabilities and trust
 
 `plugin.toml` declares `contract = "1.21"` (the host contract of `0.0.0-dev-1467`; any 1.x host runs an older

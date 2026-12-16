@@ -65,6 +65,22 @@ L3. Parity spike (docs opencode.ai/docs/build/plugins/{gui,rpc}, plugin-spec api
     GUI is Solid + Vite, one prebuilt `.cjs`. No portal/popover helper: the hover card must be positioned
     inside the header slot without being clipped, which is the one real risk (S3).
 
+T5. Package route: `package.json` exports `.` (server) and `./gui-experimental` -> `rune/plugin.toml`, so one
+    entry gives both halves and the app resolves the manifest. Route: inline. Status: done and verified
+    against the app's own server (dev-1467): with an isolated config listing the repo directory, the service
+    logged `loading plugin ... entrypoint=.../index.ts` and watched `rune/plugin.toml`, `GET
+    /api/plugin/gui?id=usage-panel` answered `{directory: rune, manifest: rune/plugin.toml, revision:
+    26b2e1e4..., options: {}}`, and `POST /api/rpc/usage/setup` answered `{openai:false,codex:true}`.
+    Live-docs finding: this build rejects a `.cjs` `./gui-experimental` as legacy and wants the Psychoscript
+    manifest, so the Solid GUI SDK route (T3) is not the migration path here; the prototype stays as a look
+    at the newer SDK. `--plugin-dir` still takes the `rune/` directory, not the package directory: the
+    harness rendered nothing for a package directory.
+
+L6. Discovery: the desktop app's server resolves package parts in one function (server `.`/`./server`, tui,
+    rpc, gui). A named package's `./gui-experimental` must resolve to a file whose basename is `plugin.toml`
+    (psychoscript) or a `.cjs`/`.js` file (legacy, rejected). A directory plugin (no name) looks for
+    `plugin.toml`, `gui-experimental.cjs`, `gui-experimental.js`. Package sources are tracked with version +
+    target, and the supervisor checks/updates them, which is the automatic update route.
 L4. Evidence for T1/T2: headless `--plugin-dir` render of three probes. No launcher row names Plans or Add
     provider; `layout.OpenSettings("add")` draws "Usage providers" with DETECTED and PROVIDERS; OpenPanel
     still opens Plans. The checks are the tree assertions, not screenshots.

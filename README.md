@@ -245,6 +245,29 @@ percentages only.
 - The window half receives numbers and labels only, validated by the RPC schema in `rpc.ts`.
 - Please report security issues privately with GitHub's *Report a vulnerability* button, not in a public issue.
 
+## Installing as a package
+
+The plugin can ship as one npm (or Git) package instead of a hand-linked folder. `package.json` exports the server
+half as `.` and the desktop half as `./gui-experimental`, pointing at `rune/plugin.toml`; the app resolves that to the
+manifest and its `rune/` directory, and reads the revision it computes from the manifest. Both halves therefore come
+from one entry:
+
+```jsonc title="~/.config/opencode/opencode.json"
+{
+  "plugins": ["opencode-plan-meter@^1.7.0"]
+}
+```
+
+A spec that names what to follow (`@latest`, `@^1.7.0`, `@~1.7.0`, `github:ivan-cavero/opencode-plan-meter#main`, a
+Git `semver:` range) is checked on startup and every 24 hours, installed and reloaded; a version that fails to load
+keeps the previous one running. A bare name or an exact version stays pinned until `opencode plugin update`.
+
+`opencode plugin add opencode-plan-meter@^1.7.0` writes the entry, `opencode plugin check` reports updates and
+`opencode plugin remove` takes it out again. The app still asks **Enable** the first time, and its approval covers the
+plugin's files as they are.
+
+The folder route below keeps working and stays the development one.
+
 ## GUI prototype
 
 `gui/` rebuilds the header rings and their hover card on the desktop GUI plugin SDK, the route that would let the
