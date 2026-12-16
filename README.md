@@ -134,6 +134,16 @@ A provider with no credential source at all reports `configured: false` and no l
 is left out of the Plans panel and the header card, and the Add provider panel is where its steps live. A
 provider that is set up but fails to read still shows its card, with the reason.
 
+## Renaming accounts
+
+Every card in the **Plans** panel has a pencil button: it turns the account's name into a text field, Enter
+or **Save** keeps what you typed and **Cancel** leaves it as it was. An empty name restores the label the
+account was configured with.
+
+The name is stored in the plugin's own store, keyed by provider and account id: the provider's config files,
+tokens and accounts are never touched, and the name shows in the header rings too. One name per account,
+with no per-window renaming.
+
 ## Configuration
 
 Options go in the plugin entry of `opencode.json`; all are optional.

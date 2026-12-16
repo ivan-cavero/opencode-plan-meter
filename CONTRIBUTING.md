@@ -61,11 +61,13 @@ The demo scene has no server, so the panel shows its error state; that still pro
    note, agent steps): the Add provider panel, its copyable prompt and the status chips all read from there.
 3. When the provider has no credential source at all, return `failed(..., { configured: false })` instead of a
    warning: the window hides those accounts and the Add provider panel carries the setup steps.
-4. Add one entry to `PROVIDERS` in `src/quota/index.ts`: `id`, `provider`, `label`, `aliases` (for the
+4. Renaming needs nothing: the server keys a stored name by `provider:id` and overrides `label`, so a new
+   reader works as long as its account ids are unique within the provider.
+5. Add one entry to `PROVIDERS` in `src/quota/index.ts`: `id`, `provider`, `label`, `aliases` (for the
    `enabled` option), `icon`, optional brand `color`, and `read`. The card takes the icon and tint from the
    server.
-5. Add the icon as `rune/icons/<icon>.svg` (single colour, `fill="currentColor"`, a `viewBox`).
-6. Document it in the README table and in `docs/`.
+6. Add the icon as `rune/icons/<icon>.svg` (single colour, `fill="currentColor"`, a `viewBox`).
+7. Document it in the README table and in `docs/`.
 
 ## Changing the RPC
 

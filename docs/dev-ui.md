@@ -56,6 +56,11 @@ both the rings and the card (`closeSoon`).
   reading it does).
 - A report account with `configured: false` has no credential source at all. It is hidden from the Plans panel and
   from `ringAccounts` instead of drawn as a warning, so setup guidance lives only in the Add provider panel.
+- Renaming lives in the Plans panel: one `ctx.CreateEditor("")` at setup is the single name field, and
+  `store.Memory("rename", { key: null })` holds the `provider:id` being typed. The card draws that field
+  in place of its header row while it is the one being edited, and the server's `rename` RPC answers with
+  the whole report so the cards redraw without a second round trip. `ctx.storage`, under a `label:` prefix,
+  is the only place a name is kept.
 - The card's account list is a `ui.col({ scrollY: true, maxH: CARD_MAX_H })`. A pinned card has no window size to
   ask for, so the cap is a constant tuned to the shortest supported pane (~340 pt of list); the title, the auto
   row and the "Open Plans panel" button stay outside the scrolling list so they never move.

@@ -102,17 +102,43 @@ function meter(key, w, width, nowSeconds) {
     ]);
 }
 
-function card(account, width, nowSeconds) {
+/**
+ * One account's card. The rename wiring is null outside the Plans panel; there it carries the panel's
+ * single name editor and the handlers that start, save and cancel editing.
+ */
+function card(account, width, nowSeconds, rename) {
     // Icon and tint come from the server (see PROVIDERS), so a new provider needs no change here.
     const iconColor = account.color != null ? ui.hex(account.color) : "text-strong";
     const inner = Math.max(80, width - 24);
-    const children = [
-        ui.row({ align: "center", gap: 8 }, [
-            account.icon != null ? ui.icon(account.icon, { size: 16, color: iconColor }) : ui.spacer({ w: 0 }),
-            ui.text(account.label != null ? account.label : account.id, { size: 13, weight: "semibold", color: "text-strong", grow: 1, truncate: true }),
+    const key = String(account.provider) + ":" + String(account.id);
+    const editing = rename != null && rename.editing === key;
+    const name = account.label != null ? account.label : String(account.id);
+    const icon = account.icon != null ? ui.icon(account.icon, { size: 16, color: iconColor }) : ui.spacer({ w: 0 });
+    const children = [];
+    if (editing) {
+        children.push(ui.col({ key: "name-edit:" + key, gap: 6 }, [
+            ui.row({ align: "center", gap: 8 }, [
+                icon,
+                ui.field({
+                    key: "name-field", editor: rename.editor, placeholder: "Account name",
+                    size: "small", grow: 1, onSubmit: rename.onSubmit,
+                }),
+            ]),
+            ui.row({ gap: 6 }, [
+                ui.button({ text: "Save", variant: "primary", size: "small", onPress: rename.onSave }),
+                ui.button({ text: "Cancel", variant: "ghost", size: "small", onPress: rename.onCancel }),
+            ]),
+        ]));
+    } else {
+        children.push(ui.row({ key: "name-row:" + key, align: "center", gap: 8 }, [
+            icon,
+            ui.text(name, { size: 13, weight: "semibold", color: "text-strong", grow: 1, truncate: true }),
             account.planLabel != null ? ui.pill({ text: account.planLabel }) : ui.spacer({ w: 0 }),
-        ]),
-    ];
+            rename != null
+                ? ui.iconButton({ icon: "edit", label: "Rename " + name, size: "small", onPress: rename.onStart })
+                : ui.spacer({ w: 0 }),
+        ]));
+    }
     const ok = account.status === "ok";
     let statusLine;
     if (ok) {
@@ -368,6 +394,9 @@ function setup(ctx) {
     const setupState = store.Memory("setup", { openai: null, codex: null });
     // Which guide's prompt was copied, so the button can say so for a couple of seconds.
     const copied = store.Memory("copied", { id: null });
+    // The account whose name is being typed, as "provider:id", and the name typed into the one editor.
+    const renaming = store.Memory("rename", { key: null });
+    const nameEditor = ctx.CreateEditor("");
 
     async function readSetup() {
         try {
@@ -378,6 +407,24 @@ function setup(ctx) {
         } catch {
             // The server can be starting: the panel keeps what it knew last.
         }
+    }
+
+    // Saves the name the panel shows for one account. The server answers with the report again, so the
+    // cards redraw from that reply; when it does not, a plain re-read picks the stored name up.
+    async function renameAccount(account, label) {
+        try {
+            const res = await server.RequestAsync("POST", "/api/rpc/usage/rename", {
+                input: { provider: String(account.provider), id: String(account.id), label: label },
+            }, { server: "local", timeout: 20 });
+            if (res != null && res.ok && res.json != null && res.json.output != null && res.json.output.report != null) {
+                state.Set({ loading: false, report: res.json.output.report, error: null });
+                return true;
+            }
+        } catch {
+            // The answer is lost: keep what the panel showed and re-read below.
+        }
+        void refresh(false);
+        return false;
     }
 
     let failures = 0;
@@ -447,7 +494,32 @@ function setup(ctx) {
             const accounts = s.report != null ? s.report.accounts : null;
             const shownCards = accounts != null ? accounts.filter((a) => a.configured !== false) : null;
             if (shownCards != null && shownCards.length > 0) {
-                for (let i = 0; i < shownCards.length; i++) body.push(card(shownCards[i], width, nowSeconds));
+                for (let i = 0; i < shownCards.length; i++) {
+                    const account = shownCards[i];
+                    body.push(card(account, width, nowSeconds, {
+                        editing: renaming.Get().key,
+                        editor: nameEditor,
+                        onStart: view.Handler(() => {
+                            renaming.Set({ key: String(account.provider) + ":" + String(account.id) });
+                            nameEditor.SetText(account.label != null ? account.label : "");
+                            task.spawn(async () => {
+                                await task.wait(0.05);
+                                nameEditor.Focus();
+                            });
+                        }),
+                        onCancel: view.Handler(() => { renaming.Set({ key: null }); }),
+                        onSave: view.Handler(() => {
+                            const typed = nameEditor.Text();
+                            renaming.Set({ key: null });
+                            task.spawn(() => renameAccount(account, typed));
+                        }),
+                        onSubmit: view.Handler((event) => {
+                            const typed = event != null && typeof event.text === "string" ? event.text : nameEditor.Text();
+                            renaming.Set({ key: null });
+                            task.spawn(() => renameAccount(account, typed));
+                        }),
+                    }));
+                }
             } else if (!s.loading && s.report != null) {
                 body.push(ui.text("No provider is set up yet. Open Add provider for the steps each card needs.", { key: "empty", size: 12, color: "text-weak", wrap: true }));
             } else if (s.report == null) {

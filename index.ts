@@ -2,7 +2,9 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { Plugin } from "@opencode/plugin";
-import { UsageRpc } from "./rpc.ts";
+import { LABEL_MAX, UsageRpc } from "./rpc.ts";
+import type { UsageReport } from "./rpc.ts";
+import { applyLabels, labelKey, LABEL_PREFIX } from "./src/quota/labels.ts";
 import { collectUsage } from "./src/quota/index.ts";
 import type { ChatgptCredential, CollectOptions } from "./src/quota/types.ts";
 
@@ -105,10 +107,40 @@ export default Plugin.define({
       return false;
     };
 
+    // The names the user chose for an account, kept in the plugin's own store: keying on the account's
+    // provider and id never touches a provider's files, and clearing one falls back to the configured label.
+
+    const readLabels = async (): Promise<Map<string, string>> => {
+      const labels = new Map<string, string>();
+      let after: string | undefined;
+      for (let page = 0; page < 5; page++) {
+        const scan = await ctx.storage.scan({ prefix: LABEL_PREFIX, after, limit: 200 });
+        for (const entry of scan.entries) {
+          if (typeof entry.value === "string" && entry.value !== "") labels.set(entry.key.slice(LABEL_PREFIX.length), entry.value);
+        }
+        if (scan.next === undefined) break;
+        after = scan.next;
+      }
+      return labels;
+    };
+
+    const withLabels = async (report: UsageReport): Promise<UsageReport> =>
+      applyLabels(report, await readLabels());
+
     const registration = await ctx.rpc.register(UsageRpc, {
       report: async (input) => {
         const force = (input as { force?: boolean } | undefined)?.force === true;
-        return { report: await collectUsage(collect, force) };
+        return { report: await withLabels(await collectUsage(collect, force)) };
+      },
+      rename: async (raw) => {
+        const input = raw as { provider: string; id: string; label: string };
+        const provider = input.provider.slice(0, 64);
+        const id = input.id.slice(0, 256);
+        // One line, no control characters: the name is drawn in a card, not stored as a file.
+        const label = input.label.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, LABEL_MAX);
+        if (label === "") await ctx.storage.remove(labelKey(provider, id));
+        else await ctx.storage.set(labelKey(provider, id), label);
+        return { report: await withLabels(await collectUsage(collect, false)) };
       },
       setup: async () => ({ openai: await openaiConnected(), codex: codexInstalled() }),
     });

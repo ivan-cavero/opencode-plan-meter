@@ -137,6 +137,21 @@ const setupSchema = {
   additionalProperties: false,
 } as const;
 
+/** The longest account name the window may store: long enough for a team, short enough for a card. */
+export const LABEL_MAX = 40;
+
+const renameSchema = {
+  type: "object",
+  properties: {
+    provider: { type: "string", minLength: 1 },
+    id: { type: "string", minLength: 1 },
+    /** The new name; an empty string clears the stored one and falls back to the configured label. */
+    label: { type: "string", maxLength: LABEL_MAX },
+  },
+  required: ["provider", "id", "label"],
+  additionalProperties: false,
+} as const;
+
 export const UsageRpc = Rpc.define({
   id: "usage",
   methods: {
@@ -147,6 +162,14 @@ export const UsageRpc = Rpc.define({
         properties: { force: { type: "boolean" } },
         additionalProperties: false,
       },
+      output: reportOutput,
+    },
+    /**
+     * Stores the name the Plans panel shows for one account, and answers the report again so the window
+     * redraws without a second round trip. The provider and its own credential file are never touched.
+     */
+    rename: {
+      input: renameSchema,
       output: reportOutput,
     },
     /** Where the app can already read an account from, for the Add provider panel. */
