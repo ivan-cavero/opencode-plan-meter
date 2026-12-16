@@ -139,7 +139,7 @@ async function readOne(account: NanAccountOption, multiple: boolean, options: Co
   const label = account.label ?? (multiple ? "NaN · " + account.id : "NaN");
 
   const resolved = keyFor(account);
-  if ("error" in resolved) return failed(id, "nan", label, resolved.error);
+  if ("error" in resolved) return failed(id, "nan", label, resolved.error, { configured: false });
 
   const base = apiBaseFor(account, options);
   if (!base.startsWith("https://")) {

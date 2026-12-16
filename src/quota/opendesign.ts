@@ -265,7 +265,7 @@ export async function readOpenDesign(options: CollectOptions): Promise<UsageAcco
   const accounts = configured.filter((account, index) => configured.findIndex((other) => other.id === account.id) === index);
   if (!bin) {
     return accounts.map((account) =>
-      failed(account.id, "opendesign", account.label ?? "OpenDesign", "Vela CLI not found. Install Open Design, or set velaPath (or VELA_BIN) to its vela binary."),
+      failed(account.id, "opendesign", account.label ?? "OpenDesign", "Vela CLI not found. Install Open Design, or set velaPath (or VELA_BIN) to its vela binary.", { configured: false }),
     );
   }
   return Promise.all(accounts.map((account) => readOne(bin, account, accounts.length > 1, options)));

@@ -57,11 +57,15 @@ The demo scene has no server, so the panel shows its error state; that still pro
    - Keep secrets inside the function. Never put a token in `note` or in an error message.
    - Use `AbortSignal.timeout(...)` for HTTP and `execFile` (no shell) for CLIs.
    - Export the pure parse function separately so it can be tested without network.
-2. Add one entry to `PROVIDERS` in `src/quota/index.ts`: `id`, `provider`, `label`, `aliases` (for the
-   `enabled` option), `icon`, optional brand `color`, and `read`. The panel takes the icon and tint from the
-   server, so `rune/init.js` does not change.
-3. Add the icon as `rune/icons/<icon>.svg` (single colour, `fill="currentColor"`, a `viewBox`).
-4. Document it in the README table.
+2. Add one entry to `PROVIDER_GUIDES` in `rune/init.js` (label, summary, needs, setup command, multi-account
+   note, agent steps): the Add provider panel, its copyable prompt and the status chips all read from there.
+3. When the provider has no credential source at all, return `failed(..., { configured: false })` instead of a
+   warning: the window hides those accounts and the Add provider panel carries the setup steps.
+4. Add one entry to `PROVIDERS` in `src/quota/index.ts`: `id`, `provider`, `label`, `aliases` (for the
+   `enabled` option), `icon`, optional brand `color`, and `read`. The card takes the icon and tint from the
+   server.
+5. Add the icon as `rune/icons/<icon>.svg` (single colour, `fill="currentColor"`, a `viewBox`).
+6. Document it in the README table and in `docs/`.
 
 ## Changing the RPC
 

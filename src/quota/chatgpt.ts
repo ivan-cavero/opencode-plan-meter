@@ -320,6 +320,7 @@ async function readOne(account: ChatgptAccountOption, multiple: boolean, options
       "chatgpt",
       label,
       "ChatGPT auth file not found: " + resolved.missingPath + ". Run codex login for this account with CODEX_HOME set to its folder, or fix codexDir/authFile in chatgptAccounts (see docs/chatgpt.md).",
+      { configured: false },
     );
   }
   if (!resolved.credential) {
@@ -330,6 +331,7 @@ async function readOne(account: ChatgptAccountOption, multiple: boolean, options
       resolved.apiKeyOnly === true
         ? "Codex is signed in with an OpenAI API key, which carries no ChatGPT subscription allowance. Sign in with ChatGPT instead (codex login), then reload."
         : "No ChatGPT sign-in found. Run the Codex CLI login once (codex login), or connect OpenAI in OpenCode with the legacy Codex login, then reload.",
+      { configured: false },
     );
   }
   const credential = resolved.credential;

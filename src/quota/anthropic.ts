@@ -151,7 +151,7 @@ export async function readAnthropic(options: CollectOptions): Promise<UsageAccou
     }
   }
   if (!credentials) {
-    return failed(id, "anthropic", label, "No Claude Code sign-in found in ~/.claude/.credentials.json.");
+    return failed(id, "anthropic", label, "No Claude Code sign-in found in ~/.claude/.credentials.json.", { configured: false });
   }
   if (credentials.expiresAt !== null && credentials.expiresAt < Date.now()) {
     return failed(id, "anthropic", label, "The Claude OAuth token expired. Open Claude Code to refresh it, then reload.");

@@ -133,11 +133,17 @@ export const ok = (
     ...input,
   });
 
+/**
+ * One account's failure. Pass `{ configured: false }` when the provider has no credential source at
+ * all (no key, sign-in file or CLI): that is a setup step, and the window hides it in favour of the
+ * Add provider panel instead of drawing a warning card.
+ */
 export const failed = (
   id: string,
   provider: string,
   label: string,
   note: string,
+  options?: { configured?: boolean },
 ): UsageAccount =>
   prune({
     id,
@@ -146,6 +152,7 @@ export const failed = (
     status: "error" as const,
     windows: [],
     note,
+    configured: options?.configured === false ? false : undefined,
     fetchedAt: new Date().toISOString(),
   });
 

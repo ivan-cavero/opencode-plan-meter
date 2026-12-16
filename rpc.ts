@@ -45,6 +45,11 @@ export type UsageAccount = {
   readonly balance?: UsageBalance;
   /** Why a plan exists but shows nothing usable, in words the user can act on. */
   readonly note?: string;
+  /**
+   * False when the provider has no credential source at all (no key, sign-in file or CLI), which is a
+   * setup step rather than a failed read. Absent means nothing signals it, so treat it as configured.
+   */
+  readonly configured?: boolean;
   /** End of the billing period the allowance belongs to, when stated. */
   readonly periodEnd?: string;
   readonly fetchedAt?: string;
@@ -94,6 +99,7 @@ const accountSchema = {
     windows: { type: "array", items: windowSchema },
     balance: balanceSchema,
     note: string,
+    configured: { type: "boolean" },
     periodEnd: string,
     fetchedAt: string,
   },
@@ -119,6 +125,16 @@ const reportOutput = {
   additionalProperties: false,
 } as const;
 
+const setupSchema = {
+  type: "object",
+  properties: {
+    /** OpenCode itself has an active OpenAI sign-in the ChatGPT reader can borrow. */
+    openai: { type: "boolean" },
+  },
+  required: ["openai"],
+  additionalProperties: false,
+} as const;
+
 export const UsageRpc = Rpc.define({
   id: "usage",
   methods: {
@@ -130,6 +146,15 @@ export const UsageRpc = Rpc.define({
         additionalProperties: false,
       },
       output: reportOutput,
+    },
+    /** Where the app can already read an account from, for the Add provider panel. */
+    setup: {
+      input: {
+        type: "object",
+        properties: {},
+        additionalProperties: false,
+      },
+      output: setupSchema,
     },
   },
   events: {},

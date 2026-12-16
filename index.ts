@@ -82,11 +82,21 @@ export default Plugin.define({
       enabled: Array.isArray(options.enabled) ? (options.enabled as string[]) : undefined,
     };
 
+    // Whether OpenCode itself holds an OpenAI sign-in, which the ChatGPT reader can borrow.
+    const openaiConnected = async (): Promise<boolean> => {
+      try {
+        return (await ctx.integration.connection.active("openai")) != undefined;
+      } catch {
+        return false;
+      }
+    };
+
     const registration = await ctx.rpc.register(UsageRpc, {
       report: async (input) => {
         const force = (input as { force?: boolean } | undefined)?.force === true;
         return { report: await collectUsage(collect, force) };
       },
+      setup: async () => ({ openai: await openaiConnected() }),
     });
 
     return () => {

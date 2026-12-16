@@ -50,6 +50,12 @@ both the rings and the card (`closeSoon`).
 - Persisted stores must be declared in `plugin.toml` (`[[stores]]`).
 - The header card lists only `ringAccounts` — accounts with a 5-hour or weekly window. A wallet-only account or a
   provider with no credentials has nothing to draw in the header, and its note belongs to the Plans panel.
+- The **Add provider** panel (`id: "add"`) is data, not code: `PROVIDER_GUIDES` at the top of `init.js` holds each
+  provider's summary, needs, setup command, multi-account note and agent steps; `aiPrompt()` composes the text the
+  **Copy AI prompt** button puts on the clipboard with `System.CopyText` (writing the clipboard needs no capability;
+  reading it does).
+- A report account with `configured: false` has no credential source at all. It is hidden from the Plans panel and
+  from `ringAccounts` instead of drawn as a warning, so setup guidance lives only in the Add provider panel.
 - The card's account list is a `ui.col({ scrollY: true, maxH: CARD_MAX_H })`. A pinned card has no window size to
   ask for, so the cap is a constant tuned to the shortest supported pane (~340 pt of list); the title, the auto
   row and the "Open Plans panel" button stay outside the scrolling list so they never move.

@@ -285,7 +285,7 @@ async function readOne(account: CommandCodeAccountOption, multiple: boolean): Pr
   const label = account.label ?? (multiple ? "Command Code · " + account.id : "Command Code");
 
   const resolved = keyFor(account);
-  if ("error" in resolved) return failed(id, "commandcode", label, resolved.error);
+  if ("error" in resolved) return failed(id, "commandcode", label, resolved.error, { configured: false });
 
   const blocked = blockedUntil.get(id) ?? 0;
   if (Date.now() < blocked) {

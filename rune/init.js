@@ -176,6 +176,7 @@ function ringAccounts(report) {
     const accounts = report != null && report.accounts != null ? report.accounts : [];
     for (let i = 0; i < accounts.length; i++) {
         const a = accounts[i];
+        if (a.configured === false) continue;
         const pair = ringWindows(a);
         if (pair[0] != null || pair[1] != null) out.push(a);
     }
@@ -204,12 +205,164 @@ function shownAccounts(report, sel) {
     return [best != null ? [best] : [], true];
 }
 
+// What each card needs, what to run, and the steps an AI agent can follow. Everything the Add provider
+// panel shows lives here, so one more provider is one more entry and no new code.
+const PROVIDER_GUIDES = [
+    {
+        id: "opendesign",
+        label: "OpenDesign",
+        icon: "opendesign",
+        summary: "Plan, 5-hour and weekly limits, wallet and billing period, read with the vela CLI that the app ships.",
+        needs: [
+            "The Open Design app, signed in: it writes the vela session Plan Meter reads.",
+            "One home folder per extra account (the folder holding that account's .amr/config.json).",
+        ],
+        setup: "vela login",
+        accounts: "Run node scripts/add-opendesign-account.mjs --id work --label \"OpenDesign work\". It adds an opendesignAccounts entry { id, label, home } and signs that account in.",
+        docs: "docs/opendesign.md",
+        steps: [
+            "Install the Open Design app and sign in; it ships the vela CLI.",
+            "Confirm vela is on PATH, or set the velaPath option (or VELA_BIN) to its binary.",
+            "For every account after the first, run node scripts/add-opendesign-account.mjs --id <name> --label <label> [--home <dir>].",
+        ],
+    },
+    {
+        id: "anthropic",
+        label: "Claude",
+        icon: "claude",
+        summary: "5-hour session and weekly limits, plus per-model weekly windows, from Claude's own usage endpoint.",
+        needs: [
+            "Claude Code signed in (Pro or Max): it writes ~/.claude/.credentials.json.",
+            "Plan Meter reads one config dir, anthropicConfigDir (default ~/.claude).",
+            "macOS keeps the sign-in in the Keychain, which Plan Meter does not read.",
+        ],
+        setup: "claude    # sign in once",
+        accounts: "One Claude card: it reads the Claude Code config dir in anthropicConfigDir. A second subscription needs its own OpenCode with another CLAUDE_CONFIG_DIR.",
+        docs: "README.md (Claude under Requirements) and docs/dev-ui.md",
+        steps: [
+            "Run the Claude Code CLI once and sign in, so ~/.claude/.credentials.json exists.",
+            "If Claude Code keeps its config elsewhere, set the anthropicConfigDir option (or CLAUDE_CONFIG_DIR).",
+            "Never refresh or rewrite the token by hand: Claude Code owns it.",
+        ],
+    },
+    {
+        id: "chatgpt",
+        label: "ChatGPT",
+        icon: "chatgpt",
+        summary: "5-hour and weekly Codex limits, extra windows and credits, from ChatGPT's usage endpoint.",
+        needs: [
+            "A ChatGPT (Plus, Pro...) sign-in: codex login writes ~/.codex/auth.json.",
+            "Or OpenCode itself signed in to OpenAI; that connection is borrowed, never stored.",
+            "An OpenAI API-key sign-in carries no subscription allowance and is refused.",
+        ],
+        setup: "codex login",
+        accounts: "Add one chatgptAccounts entry per account: { id, label, codexDir } per CODEX_HOME, { id, label, authFile }, or { id, label, useOpencode: true } for OpenCode's own sign-in. With no entries there is one default card that already falls back to OpenCode's OpenAI connection.",
+        docs: "docs/chatgpt.md",
+        steps: [
+            "Run codex login once per account; CODEX_HOME picks the folder (~/.codex by default).",
+            "Add one chatgptAccounts entry per account: { id, label, codexDir }, { id, label, authFile }, or { id, label, useOpencode: true }.",
+            "Do not use the chatgpt-token-sharing login: ChatGPT's usage endpoint refuses those tokens.",
+        ],
+    },
+    {
+        id: "nan",
+        label: "NaN",
+        icon: "nan",
+        summary: "Billing-period credits per membership: used of the allowance, credits left and period end.",
+        needs: [
+            "A NaN member API key per account, kept in an environment variable or a file with mode 0600.",
+            "No inline key in opencode.json: the entry names where the key lives.",
+        ],
+        setup: "node scripts/add-nan-account.mjs --id work --env NAN_API_KEY_WORK",
+        accounts: "One nanAccounts entry per key: { id, label, apiKeyEnv } or { id, label, keyFile }. apiBase points an entry at the Helmcode enterprise API.",
+        docs: "docs/nan.md",
+        steps: [
+            "Create a member API key in the NaN console.",
+            "Keep it in an environment variable or a file with mode 0600, never inline in opencode.json.",
+            "Run node scripts/add-nan-account.mjs --id <name> --label <label> --env <VAR> or --file <path>, once per key.",
+        ],
+    },
+    {
+        id: "commandcode",
+        label: "Command Code",
+        icon: "commandcode",
+        summary: "Plan, 5-hour and weekly limits, credits and billing period end, from Command Code's billing API.",
+        needs: [
+            "The Command Code CLI signed in: cmd login writes ~/.commandcode/auth.json.",
+            "Or COMMAND_CODE_API_KEY (the default account), or a key file per account.",
+        ],
+        setup: "cmd login",
+        accounts: "One commandcodeAccounts entry per account: { id, label, authFile } for another CLI sign-in, or { id, label, apiKeyEnv } / { id, label, keyFile } for a key.",
+        docs: "docs/commandcode.md",
+        steps: [
+            "Run cmd login once, or export COMMAND_CODE_API_KEY.",
+            "For a second account, sign that CLI in with its own config folder and point a commandcodeAccounts entry at it with authFile, or use apiKeyEnv/keyFile.",
+        ],
+    },
+];
+
+// A prompt to hand to the reader's own agent: it names the app, the plugin and every step.
+function aiPrompt(g) {
+    const lines = [
+        "Set up the " + g.label + " card in OpenCode Plan Meter.",
+        "",
+        "App: OpenCode Desktop, dev channel - it shows as \"OpenCode Dev\". The window plugin is installed at",
+        "~/.local/share/rune-opencode/plugins/usage-meter (a link to the opencode-plan-meter repo), and its server",
+        "half is the usage-panel plugin registered in the global ~/.config/opencode/opencode.json.",
+        "Plugin id usage-meter: window half rune/init.js (contract 1.21, capabilities server-write).",
+        "Read " + g.docs + " before changing anything.",
+        "",
+        "Steps:",
+    ];
+    for (let i = 0; i < g.steps.length; i++) lines.push(String(i + 1) + ". " + g.steps[i]);
+    lines.push(
+        "",
+        "Plugin options live under plugins[0].options in ~/.config/opencode/opencode.json.",
+        "Never print a token, cookie or key. When you finish, run node scripts/smoke.ts and report labels and",
+        "percentages only; if rune/ changed, ask me to approve \"Subscription usage\" again in",
+        "Settings > Extensions > Plugins.",
+    );
+    return lines.join("\n");
+}
+
+// What the last report says about one provider: how many cards it has, and whether they read.
+function providerState(report, id) {
+    const accounts = report != null && report.accounts != null ? report.accounts : [];
+    let cards = 0;
+    let ready = 0;
+    let missing = 0;
+    let failed = 0;
+    for (let i = 0; i < accounts.length; i++) {
+        const a = accounts[i];
+        if (a.provider !== id) continue;
+        cards += 1;
+        if (a.configured === false) missing += 1;
+        else if (a.status === "ok") ready += 1;
+        else failed += 1;
+    }
+    return { cards: cards, ready: ready, missing: missing, failed: failed };
+}
 function setup(ctx) {
     const server = ctx.GetService("Server");
     const store = ctx.GetService("Store");
     const layout = ctx.GetService("Layout");
     const system = ctx.GetService("System");
     const state = store.Memory("state", { loading: false, report: null, error: null });
+    // What OpenCode itself already knows: whether it holds an OpenAI sign-in the ChatGPT card can borrow.
+    const setupState = store.Memory("setup", { openai: null });
+    // Which guide's prompt was copied, so the button can say so for a couple of seconds.
+    const copied = store.Memory("copied", { id: null });
+
+    async function readSetup() {
+        try {
+            const res = await server.RequestAsync("POST", "/api/rpc/setup", { input: {} }, { server: "local", timeout: 20 });
+            if (res != null && res.ok && res.json != null && res.json.output != null) {
+                setupState.Set({ openai: res.json.output.openai === true });
+            }
+        } catch {
+            // The server can be starting: the panel keeps what it knew last.
+        }
+    }
 
     let failures = 0;
 
@@ -231,6 +384,7 @@ function setup(ctx) {
         if (okCall && res != null && res.ok && res.json != null && res.json.output != null) {
             failures = 0;
             state.Set({ loading: false, report: res.json.output.report, error: null });
+            await readSetup();
             return true;
         }
         failures += 1;
@@ -275,13 +429,101 @@ function setup(ctx) {
                 body.push(ui.text("Could not read usage: " + s.error, { key: "err", size: 11, color: "status-danger", wrap: true }));
             }
             const accounts = s.report != null ? s.report.accounts : null;
-            if (accounts != null && accounts.length > 0) {
-                for (let i = 0; i < accounts.length; i++) body.push(card(accounts[i], width, nowSeconds));
+            const shownCards = accounts != null ? accounts.filter((a) => a.configured !== false) : null;
+            if (shownCards != null && shownCards.length > 0) {
+                for (let i = 0; i < shownCards.length; i++) body.push(card(shownCards[i], width, nowSeconds));
             } else if (!s.loading && s.report != null) {
-                body.push(ui.text("No accounts configured.", { key: "empty", size: 12, color: "text-weak" }));
+                body.push(ui.text("No provider is set up yet. Open Add provider for the steps each card needs.", { key: "empty", size: 12, color: "text-weak", wrap: true }));
             } else if (s.report == null) {
                 body.push(ui.shimmer("Reading your allowances…", { key: "loading", size: 12 }));
             }
+            return ui.col({ pad: 12, gap: 10, h: "full", scrollY: true }, body);
+        },
+    });
+
+    // Every provider Plan Meter can read, how to give it an account, and a prompt to hand to an agent.
+    // The cards show what the last report says: an account reads, or the provider still needs setting up.
+    ctx.AddPanel({
+        id: "add",
+        title: "Add provider",
+        description: "Each provider's steps, commands and a prompt for your AI agent",
+        icon: "plus",
+        width: 420,
+        render: (view, props) => {
+            const s = state.Get();
+            const setup = setupState.Get();
+            const mark = copied.Get();
+            const body = [];
+
+            body.push(ui.text("Add a provider", { size: 14, weight: "semibold", color: "text-strong" }));
+            body.push(ui.text(
+                "Each card reads one account. Below is what a provider needs, the command that sets it up, how to add more accounts, and a prompt your AI agent can run for you.",
+                { size: 11, color: "text-weak", wrap: true }));
+
+            if (setup.openai === true) {
+                body.push(ui.col({ key: "openai-detected", pad: 10, gap: 4, radius: 10, fill: "surface-2", border: "border-weak" }, [
+                    ui.row({ align: "center", gap: 6 }, [
+                        ui.icon("chatgpt", { size: 15, color: "status-success" }),
+                        ui.text("OpenCode is signed in to OpenAI", { size: 12, weight: "semibold", color: "text-strong", grow: 1 }),
+                    ]),
+                    ui.text("The ChatGPT card already borrows that sign-in: it needs no file or key. To pin it to a named account, add { \"id\": \"opencode\", \"useOpencode\": true } to chatgptAccounts.",
+                        { size: 11, color: "text-weak", wrap: true }),
+                ]));
+            } else if (setup.openai === null) {
+                body.push(ui.text("Checking OpenCode's sign-ins…", { key: "checking", size: 11, color: "text-weaker" }));
+            }
+
+            for (let gi = 0; gi < PROVIDER_GUIDES.length; gi++) {
+                const g = PROVIDER_GUIDES[gi];
+                const st = providerState(s.report, g.id);
+                let status = "Not set up";
+                let tone = "text-weaker";
+                if (st.ready > 0) {
+                    status = st.ready === 1 ? "1 account" : String(st.ready) + " accounts";
+                    tone = "status-success";
+                } else if (st.failed > 0) {
+                    status = "Needs attention";
+                    tone = "status-danger";
+                } else if (g.id === "chatgpt" && setup.openai === true) {
+                    status = "Available via OpenCode";
+                    tone = "status-info";
+                }
+
+                const bits = [
+                    ui.row({ align: "center", gap: 8 }, [
+                        ui.icon(g.icon, { size: 15, color: "icon-base" }),
+                        ui.text(g.label, { size: 13, weight: "semibold", color: "text-strong", grow: 1 }),
+                        ui.text(status, { size: 11, color: tone }),
+                    ]),
+                    ui.text(g.summary, { size: 11, color: "text-weak", wrap: true }),
+                    ui.text("You need", { size: 11, weight: "semibold", color: "text-strong", mt: 2 }),
+                ];
+                for (let ni = 0; ni < g.needs.length; ni++) {
+                    bits.push(ui.text("• " + g.needs[ni], { size: 11, color: "text-weak", wrap: true }));
+                }
+                bits.push(ui.col({ key: "cmd:" + g.id, pad: 8, radius: 8, fill: "surface-2" }, [
+                    ui.text(g.setup, { size: 11, mono: true, color: "text-base" }),
+                ]));
+                bits.push(ui.text(g.accounts, { size: 11, color: "text-weak", wrap: true }));
+                bits.push(ui.button({
+                    text: mark.id === g.id ? "Prompt copied" : "Copy AI prompt",
+                    variant: "ghost",
+                    size: "small",
+                    onPress: view.Handler(() => {
+                        system.CopyText(aiPrompt(g));
+                        copied.Set({ id: g.id });
+                        task.spawn(async () => {
+                            await task.wait(2);
+                            if (copied.Get().id === g.id) copied.Set({ id: null });
+                        });
+                    }),
+                }));
+                body.push(ui.col({ key: "guide:" + g.id, pad: 12, gap: 6, radius: 10, fill: "surface-1", border: "border-weak" }, bits));
+            }
+
+            body.push(ui.text("Options live under plugins[0].options in ~/.config/opencode/opencode.json, and the OpenCode server reloads it. After a change to rune/, approve Subscription usage again in Settings > Extensions > Plugins.",
+                { size: 11, color: "text-weaker", wrap: true, mt: 4 }));
+
             return ui.col({ pad: 12, gap: 10, h: "full", scrollY: true }, body);
         },
     });
@@ -384,10 +626,17 @@ function setup(ctx) {
                     ui.text("Follow the fullest limit", { size: 12, color: "text-base", grow: 1 }),
                 ]),
                 list,
-                ui.button({
-                    text: "Open Plans panel", variant: "ghost", size: "small", mt: 2,
-                    onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("main"); }),
-                }),
+                ui.divider({ key: "card-actions-div", mt: 2, mb: 2 }),
+                ui.row({ gap: 6, mt: 2 }, [
+                    ui.button({
+                        text: "Add provider", variant: "ghost", size: "small",
+                        onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("add"); }),
+                    }),
+                    ui.button({
+                        text: "Open Plans panel", variant: "ghost", size: "small",
+                        onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenPanel("main"); }),
+                    }),
+                ]),
             ]),
         ]);
     }
@@ -452,6 +701,11 @@ function setup(ctx) {
         bind: "mod+shift+u",
         suggested: true,
         run: () => { layout.OpenPanel("main"); },
+    });
+    ctx.AddCommand({
+        id: "add-provider",
+        title: "Add a provider",
+        run: () => { layout.OpenPanel("add"); },
     });
     ctx.AddCommand({
         id: "refresh",
