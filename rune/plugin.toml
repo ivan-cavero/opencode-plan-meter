@@ -2,9 +2,9 @@
 # Contract 1.20 added the capability gate and the trust prompt; 1.21 is the current host contract.
 id = "usage-meter"
 name = "Subscription usage"
-version = "1.11.1"
+version = "1.11.2"
 contract = "1.21"
-description = "Subscription allowance meters (OpenDesign, Claude, NaN, ChatGPT, Command Code): header rings and a Plans panel."
+description = "Subscription allowance meters (OpenDesign, Claude, NaN, ChatGPT, Command Code, Tarka): header rings and a Plans panel."
 # The panel POSTs to its own server's usage.report RPC, a non-GET request: that is server-write.
 capabilities = ["server-write"]
 entry = "init.js"

@@ -3,6 +3,12 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.11.2 — 2026-12-25
+
+- Tarka has its own mark: its two-triangle logo (from tarkahq.com/favicon.svg, drawn as a
+  `currentColor` mask) in `rune/icons/tarka.svg`, tinted with the site's accent `#FB5B34`, so its
+  card and its row in the Plans panel are recognisable at a glance.
+
 ## 1.11.1 — 2026-12-25
 
 - The Plans panel lists **every** configured account, not only the ones with a 5-hour or weekly meter,

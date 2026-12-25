@@ -40,7 +40,7 @@ export const PROVIDERS: readonly ProviderDescriptor[] = [
   { id: "nan", provider: "nan", label: "NaN", aliases: ["nan", "nan-builders"], icon: "nan", color: "#7D39EB", read: readNan },
   { id: "chatgpt", provider: "chatgpt", label: "ChatGPT", aliases: ["chatgpt", "codex", "openai"], icon: "chatgpt", color: "#10A37F", read: readChatgpt },
   { id: "commandcode", provider: "commandcode", label: "Command Code", aliases: ["commandcode", "command-code", "cmd"], icon: "commandcode", read: readCommandCode },
-  { id: "tarka", provider: "tarka", label: "Tarka", aliases: ["tarka"], color: "#FF6B35", read: readTarka },
+  { id: "tarka", provider: "tarka", label: "Tarka", aliases: ["tarka"], icon: "tarka", color: "#FB5B34", read: readTarka },
 ];
 
 const cache = new Map<string, { at: number; value: UsageReport }>();
