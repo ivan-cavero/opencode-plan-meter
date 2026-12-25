@@ -3,6 +3,13 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.12.0 — 2026-12-25
+
+- Prices are Ivan's: **OpenDesign Go €8**, **Claude Pro €18**, Tarka Unlimited €9.50, all in euros; ChatGPT
+  stays in dollars because the vendor bills it that way. Any card can still be overridden in Settings.
+- The total reads as a **row**: "Total per month" on the left, the amount in 13pt semibold on the right;
+  Settings shows it as a pill in the USAGE header.
+
 ## 1.11.2 — 2026-12-25
 
 - Tarka has its own mark: its two-triangle logo (from tarkahq.com/favicon.svg, drawn as a

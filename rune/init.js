@@ -733,7 +733,10 @@ function setup(ctx) {
         out.push(ui.row({ key: "hub-head", align: "center", gap: 8 }, [
             ui.text("USAGE", { size: 10, weight: "semibold", color: "text-weaker", grow: 1 }),
             totals.length > 0
-                ? ui.text(totals.map(costMoney).join(" + ") + " / month", { size: 11, weight: "semibold", color: "text-weak", tabular: true })
+                ? ui.row({ align: "center", gap: 6 }, [
+                    ui.text("Total per month", { size: 11, color: "text-weaker" }),
+                    ui.pill({ text: totals.map(costMoney).join(" + ") }),
+                ])
                 : ui.spacer({ w: 0, h: 0 }),
             ui.text(shownCards.length === 1 ? "1 account" : String(shownCards.length) + " accounts", { size: 11, color: "text-weaker" }),
             ui.button({
@@ -1025,7 +1028,10 @@ function setup(ctx) {
             }, [
                 ui.text("Plan usage", { size: 12, weight: "semibold", color: "text-strong", mx: 8, mt: 2 }),
                 report != null && report.monthlyTotal != null && report.monthlyTotal.length > 0
-                    ? ui.text("Total per month: " + report.monthlyTotal.map(costMoney).join(" + "), { size: 11, weight: "semibold", color: "text-weak", mx: 8, tabular: true })
+                    ? ui.row({ key: "plans-total", align: "center", gap: 6, mx: 8, mt: 2 }, [
+                        ui.text("Total per month", { size: 11, color: "text-weaker", grow: 1 }),
+                        ui.text(report.monthlyTotal.map(costMoney).join(" + "), { size: 13, weight: "semibold", color: "text-strong", tabular: true }),
+                    ])
                     : ui.spacer({ w: 0, h: 0 }),
                 ui.text("Tick the accounts with a limit to show in the header; Unlimited plans are listed for their price", { size: 11, color: "text-weaker", mx: 8, mb: 4 }),
                 ui.row(autoProps, [

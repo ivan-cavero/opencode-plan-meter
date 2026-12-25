@@ -14,11 +14,14 @@ export type PricePreset = {
 };
 
 export const PRESETS: readonly PricePreset[] = [
+  // Ivan's own prices first, in euros, so the total needs one currency for the subscriptions he pays.
   { provider: "tarka", plan: "Unlimited", amount: 9.5, currency: "EUR" },
+  { provider: "opendesign", plan: "Go", amount: 8, currency: "EUR" },
+  { provider: "anthropic", plan: "Pro", amount: 18, currency: "EUR" },
+  { provider: "anthropic", plan: "Max", amount: 100, currency: "EUR" },
+  // Billed in dollars by the vendor, so they stay dollars: the total never converts.
   { provider: "chatgpt", plan: "Plus", amount: 20, currency: "USD" },
   { provider: "chatgpt", plan: "Pro", amount: 200, currency: "USD" },
-  { provider: "anthropic", plan: "Pro", amount: 20, currency: "USD" },
-  { provider: "anthropic", plan: "Max", amount: 100, currency: "USD" },
 ];
 
 export function presetCost(provider: string, planLabel: string | undefined): UsageCost | undefined {

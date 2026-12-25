@@ -12,7 +12,7 @@ const report = (...accounts: UsageAccount[]): UsageReport => ({ fetchedAt: "2026
 test("a preset fills the price from the plan the provider reports", () => {
   assert.deepEqual(presetCost("tarka", "Unlimited"), { amount: 9.5, currency: "EUR", period: "month" });
   assert.deepEqual(presetCost("chatgpt", "Plus"), { amount: 20, currency: "USD", period: "month" });
-  assert.equal(presetCost("opendesign", "Go"), undefined);
+    assert.deepEqual(presetCost("opendesign", "Go"), { amount: 8, currency: "EUR", period: "month" });
 });
 
 test("a stored price beats the preset, and a stored renewal is used", () => {
@@ -30,10 +30,10 @@ test("the monthly total sums per currency and never converts", () => {
     new Map(),
   );
   assert.deepEqual(out.monthlyTotal, [
-    { amount: 9.5, currency: "EUR", period: "month" },
+    { amount: 17.5, currency: "EUR", period: "month" },
     { amount: 20, currency: "USD", period: "month" },
   ]);
-  assert.equal(out.accounts[2]?.cost, undefined);
+    assert.deepEqual(out.accounts[2]?.cost, { amount: 8, currency: "EUR", period: "month" });
 });
 
 test("a limitless account keeps no windows and its own counters", () => {
