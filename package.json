@@ -20,7 +20,8 @@
     "plugin:install": "node scripts/install.mjs",
     "plugin:uninstall": "node scripts/uninstall.mjs",
     "plugin:add-opendesign": "node scripts/add-opendesign-account.mjs",
-    "plugin:add-nan": "node scripts/add-nan-account.mjs"
+    "plugin:add-nan": "node scripts/add-nan-account.mjs",
+    "test": "node --test tests/pricing.test.ts"
   },
   "devDependencies": {
     "@opencode/plugin": "2.5.1",

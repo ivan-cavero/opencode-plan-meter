@@ -3,8 +3,9 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { Plugin } from "@opencode/plugin";
 import { LABEL_MAX, UsageRpc } from "./rpc.ts";
-import type { UsageReport } from "./rpc.ts";
+import type { UsageCost, UsageReport } from "./rpc.ts";
 import { applyLabels, labelKey, LABEL_PREFIX } from "./src/quota/labels.ts";
+import { applyCosts, costKey, COST_PREFIX, parseCost, renewalKey, RENEWAL_PREFIX } from "./src/quota/pricing.ts";
 import { collectUsage } from "./src/quota/index.ts";
 import type { ChatgptCredential, CollectOptions } from "./src/quota/types.ts";
 
@@ -135,13 +136,44 @@ export default Plugin.define({
       return labels;
     };
 
-    const withLabels = async (report: UsageReport): Promise<UsageReport> =>
-      applyLabels(report, await readLabels());
+    // Prices and renewal dates the user typed in Settings, in the same store as the names: one key
+    // per account, so a provider's own files are never touched.
+    const scanStore = async (prefix: string): Promise<Array<{ key: string; value: unknown }>> => {
+      const out: Array<{ key: string; value: unknown }> = [];
+      let after: string | undefined;
+      for (let page = 0; page < 5; page++) {
+        const scan = await ctx.storage.scan({ prefix, after, limit: 200 });
+        for (const entry of scan.entries) out.push({ key: entry.key.slice(prefix.length), value: entry.value });
+        if (scan.next === undefined) break;
+        after = scan.next;
+      }
+      return out;
+    };
+
+    const readPrices = async (): Promise<Map<string, UsageCost>> => {
+      const prices = new Map<string, UsageCost>();
+      for (const entry of await scanStore(COST_PREFIX)) {
+        const cost = parseCost(entry.value);
+        if (cost) prices.set(entry.key, cost);
+      }
+      return prices;
+    };
+
+    const readRenewals = async (): Promise<Map<string, string>> => {
+      const renewals = new Map<string, string>();
+      for (const entry of await scanStore(RENEWAL_PREFIX)) {
+        if (typeof entry.value === "string" && entry.value !== "") renewals.set(entry.key, entry.value);
+      }
+      return renewals;
+    };
+
+    const withDetails = async (report: UsageReport): Promise<UsageReport> =>
+      applyCosts(applyLabels(report, await readLabels()), await readPrices(), await readRenewals());
 
     const registration = await ctx.rpc.register(UsageRpc, {
       report: async (input) => {
         const force = (input as { force?: boolean } | undefined)?.force === true;
-        return { report: await withLabels(await collectUsage(collect, force)) };
+        return { report: await withDetails(await collectUsage(collect, force)) };
       },
       rename: async (raw) => {
         const input = raw as { provider: string; id: string; label: string };
@@ -151,7 +183,28 @@ export default Plugin.define({
         const label = input.label.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, LABEL_MAX);
         if (label === "") await ctx.storage.remove(labelKey(provider, id));
         else await ctx.storage.set(labelKey(provider, id), label);
-        return { report: await withLabels(await collectUsage(collect, false)) };
+        return { report: await withDetails(await collectUsage(collect, false)) };
+      },
+      cost: async (raw) => {
+        const input = raw as { provider: string; id: string; amount?: number; currency?: string; renewsAt?: string };
+        const provider = input.provider.slice(0, 64);
+        const id = input.id.slice(0, 256);
+        if (input.amount !== undefined) {
+          if (input.amount <= 0) {
+            await ctx.storage.remove(costKey(provider, id));
+          } else if (Number.isFinite(input.amount)) {
+            const stored = (await readPrices()).get(provider + ":" + id);
+            const currency = (input.currency ?? stored?.currency ?? "EUR").trim().slice(0, 8) || "EUR";
+            const amount = Math.round(input.amount * 100) / 100;
+            await ctx.storage.set(costKey(provider, id), JSON.stringify({ amount, currency, period: "month" }));
+          }
+        }
+        if (input.renewsAt !== undefined) {
+          const date = input.renewsAt.trim().slice(0, 32);
+          if (date === "") await ctx.storage.remove(renewalKey(provider, id));
+          else await ctx.storage.set(renewalKey(provider, id), date);
+        }
+        return { report: await withDetails(await collectUsage(collect, false)) };
       },
       setup: async () => ({ openai: await openaiConnected(), codex: codexInstalled(), version: pluginVersion() }),
     });

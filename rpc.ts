@@ -30,6 +30,26 @@ export type UsageBalance = {
   readonly limit?: number;
 };
 
+/** One "spent / total" row of a plan that has no 5h or weekly window, such as unlimited tokens. */
+export type UsageCounter = {
+  readonly id: string;
+  readonly label: string;
+  readonly value: number;
+  readonly unit: "tokens" | "requests" | "usd" | "credits";
+  /** Omitted when the plan has no cap for this counter: the card draws an infinity, not a percentage. */
+  readonly total?: number;
+  /** A short breakdown under the row, e.g. "in 1.02M · cache 0.18M · out 0.04M". */
+  readonly detail?: string;
+};
+
+/** What the subscription costs per month, as the user set it or the plan preset guessed it. */
+export type UsageCost = {
+  readonly amount: number;
+  /** ISO 4217 code, e.g. EUR or USD. Cards never convert currencies. */
+  readonly currency: string;
+  readonly period: "month";
+};
+
 export type UsageAccount = {
   readonly id: string;
   readonly provider: string;
@@ -53,6 +73,14 @@ export type UsageAccount = {
   /** End of the billing period the allowance belongs to, when stated. */
   readonly periodEnd?: string;
   readonly fetchedAt?: string;
+  /** True when the plan has no cap (Tarka Unlimited): no windows, and counters instead of percentages. */
+  readonly limitless?: boolean;
+  /** Rows for a limitless plan: tokens or requests spent this period, with no total when uncapped. */
+  readonly counters?: readonly UsageCounter[];
+  /** Monthly price of the plan, from a preset or from what the user typed in Settings. */
+  readonly cost?: UsageCost;
+  /** When the subscription renews, if the user stored it. */
+  readonly renewsAt?: string;
 };
 
 export type UsageReport = {
@@ -60,6 +88,8 @@ export type UsageReport = {
   readonly accounts: readonly UsageAccount[];
   /** One line per account whose read failed, without any secret. */
   readonly warnings: readonly string[];
+  /** Sum of every account's monthly cost, one entry per currency (never converted). */
+  readonly monthlyTotal?: readonly UsageCost[];
 };
 
 const string = { type: "string" } as const;
@@ -86,6 +116,27 @@ const balanceSchema = {
   additionalProperties: false,
 } as const;
 
+const counterSchema = {
+  type: "object",
+  properties: {
+    id: string,
+    label: string,
+    value: number,
+    unit: string,
+    total: number,
+    detail: string,
+  },
+  required: ["id", "label", "value", "unit"],
+  additionalProperties: false,
+} as const;
+
+const costSchema = {
+  type: "object",
+  properties: { amount: number, currency: string, period: string },
+  required: ["amount", "currency", "period"],
+  additionalProperties: false,
+} as const;
+
 const accountSchema = {
   type: "object",
   properties: {
@@ -102,6 +153,10 @@ const accountSchema = {
     configured: { type: "boolean" },
     periodEnd: string,
     fetchedAt: string,
+    limitless: { type: "boolean" },
+    counters: { type: "array", items: counterSchema },
+    cost: costSchema,
+    renewsAt: string,
   },
   required: ["id", "provider", "label", "status", "windows"],
   additionalProperties: false,
@@ -113,6 +168,7 @@ const reportSchema = {
     fetchedAt: string,
     accounts: { type: "array", items: accountSchema },
     warnings: { type: "array", items: string },
+    monthlyTotal: { type: "array", items: costSchema },
   },
   required: ["fetchedAt", "accounts", "warnings"],
   additionalProperties: false,
@@ -172,6 +228,25 @@ export const UsageRpc = Rpc.define({
      */
     rename: {
       input: renameSchema,
+      output: reportOutput,
+    },
+    /**
+     * Stores what one account costs per month, and optionally when it renews, then answers the report
+     * again so the window redraws. amount 0 clears the stored price; renewsAt "" clears the date.
+     */
+    cost: {
+      input: {
+        type: "object",
+        properties: {
+          provider: { type: "string", minLength: 1 },
+          id: { type: "string", minLength: 1 },
+          amount: { type: "number", minimum: 0 },
+          currency: { type: "string", minLength: 1, maxLength: 8 },
+          renewsAt: { type: "string", maxLength: 32 },
+        },
+        required: ["provider", "id"],
+        additionalProperties: false,
+      },
       output: reportOutput,
     },
     /** Where the app can already read an account from, for the Add provider panel. */
