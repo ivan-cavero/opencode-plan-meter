@@ -3,6 +3,16 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.10.0 — 2026-12-25
+
+- Each account can carry its monthly price and renewal date. The price defaults to a public preset for
+  its plan (Tarka Unlimited €9.50, ChatGPT Plus $20, Claude Pro $20) and is editable per account in
+  Settings → Usage: type `9.50 EUR` or `0` for free, and a renewal date as `YYYY-MM-DD`.
+- The Plans panel and the Usage header show the **total paid per month**, summed per currency and never
+  converted.
+- The RPC carries `cost`, `renewsAt`, `monthlyTotal`, and the shape a limitless plan needs
+  (`limitless` + `counters`), so a provider without a cap draws "spent / ∞" rows instead of percentages.
+
 ## 1.9.1 — 2026-12-16
 
 - The empty state moved to a full-width strip under the window (`window.bottom`), the one slot that is mounted on
