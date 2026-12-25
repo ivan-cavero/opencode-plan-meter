@@ -7,6 +7,7 @@ import { readOpenDesign } from "./opendesign.ts";
 import { readNan } from "./nan.ts";
 import { readCommandCode } from "./commandcode.ts";
 import { readChatgpt } from "./chatgpt.ts";
+import { readTarka } from "./tarka.ts";
 import { prune } from "./types.ts";
 
 const CACHE_MS = 55_000;
@@ -39,6 +40,7 @@ export const PROVIDERS: readonly ProviderDescriptor[] = [
   { id: "nan", provider: "nan", label: "NaN", aliases: ["nan", "nan-builders"], icon: "nan", color: "#7D39EB", read: readNan },
   { id: "chatgpt", provider: "chatgpt", label: "ChatGPT", aliases: ["chatgpt", "codex", "openai"], icon: "chatgpt", color: "#10A37F", read: readChatgpt },
   { id: "commandcode", provider: "commandcode", label: "Command Code", aliases: ["commandcode", "command-code", "cmd"], icon: "commandcode", read: readCommandCode },
+  { id: "tarka", provider: "tarka", label: "Tarka", aliases: ["tarka"], color: "#FF6B35", read: readTarka },
 ];
 
 const cache = new Map<string, { at: number; value: UsageReport }>();

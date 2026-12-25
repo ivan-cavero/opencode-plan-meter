@@ -84,6 +84,14 @@ export default Plugin.define({
               authFile: typeof entry.authFile === "string" ? entry.authFile : undefined,
             }))
         : undefined,
+      tarkaAccounts: Array.isArray(options.tarkaAccounts)
+        ? (options.tarkaAccounts as Array<Record<string, unknown>>)
+            .filter((entry) => typeof entry?.id === "string" && entry.id !== "")
+            .map((entry) => ({
+              id: String(entry.id),
+              label: typeof entry.label === "string" ? entry.label : undefined,
+            }))
+        : undefined,
       nanApiBase: typeof options.nanApiBase === "string" ? options.nanApiBase : undefined,
       enabled: Array.isArray(options.enabled) ? (options.enabled as string[]) : undefined,
     };

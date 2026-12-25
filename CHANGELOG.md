@@ -3,6 +3,13 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.11.0 — 2026-12-25
+
+- Tarka Unlimited is a provider of its own now: a card with `Unlimited`, no 5-hour or weekly windows,
+  the monthly price from the preset, and a note that the month's token total lives in the Tarka
+  console. The console session token is HTTP-only and the Control API refuses a seat key, so the
+  card does not invent a spend figure.
+
 ## 1.10.0 — 2026-12-25
 
 - Each account can carry its monthly price and renewal date. The price defaults to a public preset for
