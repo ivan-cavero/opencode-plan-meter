@@ -968,24 +968,38 @@ function setup(ctx) {
         if (auto) autoProps.fill = "surface-selected";
 
         const rows = [];
-        const accounts = ringAccounts(report);
+        // Every configured account, not only the ring-eligible ones: a limitless plan has no
+        // percentage to draw, but its name, plan and monthly price still belong in this list.
+        const accounts = report != null && report.accounts != null
+            ? report.accounts.filter((account) => account.configured !== false)
+            : [];
         for (let ai = 0; ai < accounts.length; ai++) {
             const a = accounts[ai];
             const brandColor = a.color != null ? ui.hex(a.color) : "icon-base";
+            const windows = a.windows != null ? a.windows : [];
+            const ringable = windows.length > 0;
             const checked = !auto && isShown[a.id] === true;
             const block = [
                 ui.row({ align: "center", gap: 8 }, [
-                    ui.checkbox({ text: "", checked: checked, presentation: true }),
+                    ringable ? ui.checkbox({ text: "", checked: checked, presentation: true }) : ui.box({ w: 16, h: 16 }),
                     a.icon != null ? ui.icon(a.icon, { size: 14, color: brandColor }) : ui.box({ w: 14, h: 14 }),
                     ui.text(a.label != null ? a.label : a.id, { size: 12, weight: "semibold", color: "text-strong", grow: 1, truncate: true }),
+                    a.cost != null ? ui.text(costMoney(a.cost) + "/mo", { size: 11, color: "text-weak", tabular: true }) : ui.box({ w: 1, h: 1 }),
                     a.planLabel != null ? ui.pill({ text: a.planLabel }) : ui.box({ w: 1, h: 1 }),
                 ]),
             ];
-            const windows = a.windows != null ? a.windows : [];
             for (let i = 0; i < windows.length; i++) {
                 const w = windows[i];
                 const id = w.id != null ? w.id : i + 1;
                 block.push(ui.box({ ml: 22 }, [meter("pm:" + String(a.id) + ":" + String(id), w, 246, Math.floor(system.Now() / 1000))]));
+            }
+            if (!ringable) {
+                block.push(ui.text(
+                    a.limitless === true
+                        ? (a.cost != null ? "Unlimited · " + costMoney(a.cost) + " / month" : "Unlimited")
+                        : "Nothing to draw",
+                    { size: 11, color: "text-weaker", ml: 22 },
+                ));
             }
             const rowProps = {
                 key: "pick:" + String(a.id), pad: 8, radius: 8, cursor: "pointer",
@@ -1011,9 +1025,9 @@ function setup(ctx) {
             }, [
                 ui.text("Plan usage", { size: 12, weight: "semibold", color: "text-strong", mx: 8, mt: 2 }),
                 report != null && report.monthlyTotal != null && report.monthlyTotal.length > 0
-                    ? ui.text("Paying " + report.monthlyTotal.map(costMoney).join(" + ") + " / month", { size: 11, color: "text-weak", mx: 8 })
+                    ? ui.text("Total per month: " + report.monthlyTotal.map(costMoney).join(" + "), { size: 11, weight: "semibold", color: "text-weak", mx: 8, tabular: true })
                     : ui.spacer({ w: 0, h: 0 }),
-                ui.text("Tick the accounts to show in the header", { size: 11, color: "text-weaker", mx: 8, mb: 4 }),
+                ui.text("Tick the accounts with a limit to show in the header; Unlimited plans are listed for their price", { size: 11, color: "text-weaker", mx: 8, mb: 4 }),
                 ui.row(autoProps, [
                     ui.checkbox({ text: "", checked: auto, presentation: true }),
                     ui.text("Follow the fullest limit", { size: 12, color: "text-base", grow: 1 }),

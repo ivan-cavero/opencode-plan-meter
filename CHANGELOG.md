@@ -3,6 +3,13 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.11.1 — 2026-12-25
+
+- The Plans panel lists **every** configured account, not only the ones with a 5-hour or weekly meter,
+  so a limitless plan (Tarka Unlimited) shows its name, its plan pill and its monthly price. Its
+  checkbox is left out because it has no arc to draw in the header.
+- Each row now carries its own price, and the panel spells the sum out as **Total per month**.
+
 ## 1.11.0 — 2026-12-25
 
 - Tarka Unlimited is a provider of its own now: a card with `Unlimited`, no 5-hour or weekly windows,
