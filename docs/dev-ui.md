@@ -74,11 +74,14 @@ and the file store without a network.
   `ctx.AddSettingsPage({ id: "add" })`, opened with `Layout.OpenSettings("add")` from the card button and from the
   *Set up a usage provider* command (`bind: "mod+shift+y"`). Both commands show in *Settings → Shortcuts*, so the
   user rebinds them there; a plugin never overrides what the user bound.
-- The **Subscription usage** page (`id: "add"`) is the plugin's whole surface in Settings: an About block (version
-  from the server's `setup`, app version and channel from `App`, the manifest contract from `ctx.contract`), a
-  SURFACES block of `ui.switch` rows, then USAGE beside PROVIDERS in a `ui.row` while `Layout.Narrow()` is false.
-  Two things make that responsive: `card()` and `meter()` take `"full"` as their width and draw meters in
-  percentages, and the columns are `grow: 1, minW: 0` inside a `w: "full"` row.
+- The **Subscription usage** page (`id: "add"`) is the plugin's Settings surface: a `ui.segmented` bar over one
+  column of native `ui.settingsList`/`ui.settingsRow` groups, with three tabs in the memory store `settings-tab`:
+  `accounts` (default: compact account rows with limits, price and an **Edit price** button, total per currency at
+  top), `general` (SURFACES switches, history path and privacy/version) and `setup` (`guidesSection` in one
+  column, never side by side with accounts). "Add provider" buttons set `settingsTab` to `setup` before
+  `layout.OpenSettings("add")`. **Edit price** opens a real modal via `ctx.AddDialog({ id: "usage-account-edit" })`
+  and `ctx.GetService("Dialog").Open(...)` (editors `modalNameEditor`, `priceEditor`, `dateEditor`; closes with
+  `Dialog.Close()` only after `saveCost` succeeds). Setting a price to 0 stores a free price that beats presets.
 - The switches and the panels read one stored value, `prefs` (`[[stores]]` scope `global`): `PanelSpec.enabled`
   is a function, so a switch withdraws a panel completely, while its command carries the same `enabled`. The
   header slot renders `null` when the rings are off. A finished contribution cannot be re-added later, so every

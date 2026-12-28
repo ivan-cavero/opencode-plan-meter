@@ -3,6 +3,13 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.13.3 - 2026-12-28
+
+- Reorganised **Settings → Subscription usage** with native OpenCode components: a segmented bar over one clean column of settings rows, instead of an About card, four large switch cards and two side-by-side columns of account cards and setup guides.
+  - **Accounts** (default): each subscription is one compact row with its limits, monthly price and **Edit price** button, with the monthly total above.
+  - **Edit price** now opens a **centered modal dialog** (also edits display name and renewal date), never a box dangling below a card.
+  - **General** holds the surface switches, history file path and privacy/version info. **Add provider** holds the setup guides in one column on their own; "Add provider" buttons land straight on it.
+
 ## 1.13.2 - 2026-12-28
 
 - Setting an account's monthly price to **0** in *Settings → Edit cost* now stores a real free price that beats the plan's default (for example a ChatGPT Go bundled with Revolut) and adds nothing to the total. Previously 0 deleted the override and the default price came back.

@@ -564,6 +564,7 @@ function setup(ctx) {
     const layout = ctx.GetService("Layout");
     const system = ctx.GetService("System");
     const app = ctx.GetService("App");
+    const Dialog = ctx.GetService("Dialog");
     const state = store.Memory("state", { loading: false, report: null, error: null });
     // What OpenCode itself already knows: whether it holds an OpenAI sign-in the ChatGPT card can borrow.
     const setupState = store.Memory("setup", { openai: null, codex: null, version: null, historyFile: null });
@@ -576,6 +577,9 @@ function setup(ctx) {
     const costing = store.Memory("cost-edit", { key: null });
     const priceEditor = ctx.CreateEditor("");
     const dateEditor = ctx.CreateEditor("");
+    const modalNameEditor = ctx.CreateEditor("");
+    const costError = store.Memory("cost-error", { text: null });
+    const settingsTab = store.Memory("settings-tab", { tab: "accounts" });
     // Which surfaces this user wants. Saved globally, so every window agrees.
     const prefs = store.Value("prefs", { rings: true, plans: true, guides: false, dismissSetup: false });
     const setPref = (key, value) => {
@@ -761,213 +765,219 @@ function setup(ctx) {
 
     // Every provider Plan Meter can read, how to give it an account, and a prompt to hand to an agent.
     // It is the plugin's own settings page, not a side panel: setup is configuration, not usage.
+    ctx.AddDialog({
+        id: "usage-account-edit",
+        title: "Edit account",
+        size: "normal",
+        render: (view) => renderEditAccountDialog(view),
+        onDismiss: () => { costError.Set({ text: null }); },
+    });
+
+    function openEditAccount(account) {
+        const costId = String(account.provider) + ":" + String(account.id);
+        costing.Set({ key: costId });
+        costError.Set({ text: null });
+        modalNameEditor.SetText(account.label != null ? String(account.label) : "");
+        priceEditor.SetText(account.cost != null ? String(account.cost.amount) : "");
+        dateEditor.SetText(account.renewsAt != null ? String(account.renewsAt).slice(0, 10) : "");
+        Dialog.Open("usage-account-edit");
+        task.spawn(async () => {
+            await task.wait(0.05);
+            priceEditor.Focus();
+        });
+    }
+
+    function renderEditAccountDialog(view) {
+        const key = costing.Get().key;
+        const report = state.Get().report;
+        const all = report != null && report.accounts != null ? report.accounts : [];
+        let account = null;
+        for (let i = 0; i < all.length; i++) {
+            const a = all[i];
+            if (String(a.provider) + ":" + String(a.id) === key) { account = a; break; }
+        }
+        if (account == null) return ui.text("This account is no longer in the report.", { size: 12, color: "text-weaker" });
+        const presetNote = account.cost != null
+            ? "Current price: " + costMoney(account.cost) + " per month. "
+            : "";
+        return ui.col({ key: "edit-account-dialog", w: "full", fill: "bg-base" }, [
+            ui.dialogHeader({
+                key: "edit-account-head",
+                title: "Edit " + String(account.label != null ? account.label : account.id),
+                description: "Name, monthly price and renewal for this subscription",
+            }),
+            ui.col({ key: "edit-account-body", w: "full", px: 16, pt: 4, pb: 8, gap: 12 }, [
+                ui.text(presetNote + "Enter 0 if it is included with another subscription (for example Revolut) so it adds nothing to the monthly total. Leave the price empty to use the plan's default price.", { size: 12, color: "text-weak", wrap: true }),
+                ui.col({ w: "full", gap: 4 }, [
+                    ui.text("Display name", { size: 11, color: "text-weak" }),
+                    ui.field({ key: "acct-name-field", w: "full", editor: modalNameEditor, placeholder: account.label || "Account name" }),
+                ]),
+                ui.col({ w: "full", gap: 4 }, [
+                    ui.text("Monthly price", { size: 11, color: "text-weak" }),
+                    ui.field({ key: "acct-price-field", w: "full", editor: priceEditor, placeholder: "9.50 EUR or 0" }),
+                ]),
+                ui.col({ w: "full", gap: 4 }, [
+                    ui.text("Renews on (YYYY-MM-DD, optional)", { size: 11, color: "text-weak" }),
+                    ui.field({ key: "acct-date-field", w: "full", editor: dateEditor, placeholder: "2027-01-25" }),
+                ]),
+                costError.Get().text != null
+                    ? ui.text(costError.Get().text, { size: 11, color: "status-danger", wrap: true })
+                    : ui.spacer({ w: 0, h: 0 }),
+            ]),
+            ui.row({ key: "edit-account-footer", w: "full", px: 16, py: 12, justify: "end", gap: 8 }, [
+                ui.button({
+                    key: "edit-account-cancel",
+                    text: "Cancel", variant: "ghost", size: "small",
+                    onPress: view.Handler(() => { Dialog.Close(); }),
+                }),
+                ui.button({
+                    key: "edit-account-save",
+                    text: "Save", variant: "primary", size: "small", autofocus: true,
+                    onPress: view.Handler(() => {
+                        task.spawn(async () => {
+                            const okCost = await saveCost(account, priceEditor.Text(), dateEditor.Text());
+                            if (!okCost) {
+                                costError.Set({ text: "Could not save. Use an amount like 9.50 EUR (or 0), and a renewal date like 2027-01-25." });
+                                return;
+                            }
+                            const typedName = modalNameEditor.Text().trim();
+                            if (typedName !== "" && typedName !== String(account.label)) {
+                                await renameAccount(account, typedName);
+                            }
+                            Dialog.Close();
+                        });
+                    }),
+                }),
+            ]),
+        ]);
+    }
+
     ctx.AddSettingsPage({
         id: "add",
         title: "Subscription usage",
-        description: "Accounts, allowance and provider setup in one page",
+        description: "Accounts, monthly prices and provider setup",
         icon: "status",
         entries: [
-            { id: "usage", title: "Usage", description: "Every account's allowance, resets and wallet", keywords: "plans limits meters accounts" },
-            { id: "providers", title: "Providers", description: "What each provider needs and how to add one", keywords: "setup add provider login install api key" },
+            { id: "usage", title: "Accounts & prices", description: "Your plans, limits and monthly subscription prices", keywords: "plans limits prices cost monthly accounts edit" },
+            { id: "providers", title: "Add provider", description: "What each provider needs and how to add one", keywords: "setup add provider login install api key" },
         ],
         render: (view, props) => {
             const s = state.Get();
             const setup = setupState.Get();
             const mark = copied.Get();
-            const now = Math.floor(system.Now() / 1000);
-            const body = [];
-
-            // --- About: what this plugin is, how it works and what it never does.
-            const version = setup.version != null ? setup.version : "1.x";
-            body.push(ui.col({ key: "about", pad: 14, gap: 8, radius: 12, fill: "surface-1", border: "border-weak" }, [
-                ui.row({ align: "center", gap: 8 }, [
-                    ui.icon("status", { size: 16, color: "icon-base" }),
-                    ui.text("Subscription usage", { size: 14, weight: "semibold", color: "text-strong", grow: 1 }),
-                    ui.pill({ text: "v" + version }),
-                ]),
-                ui.text(
-                    "Reads each provider's own usage API with the account you already have, and shows what is left " +
-                    "in the session header and here. It asks a provider only for its allowance: percentages, reset " +
-                    "times, plan names and wallet. Nothing is uploaded. The daily budget keeps a small history of " +
-                    "those percentages in one local JSON file, and it never touches another provider's data.",
-                    { size: 11, color: "text-weak", wrap: true }),
-                ui.row({ align: "center", gap: 8, mt: 2 }, [
-                    ui.text("Private: reads stay between this machine and your providers. No telemetry.", { size: 11, color: "text-weaker", grow: 1, wrap: true }),
-                    ui.button({
-                        text: "GitHub", variant: "outline", size: "small",
-                        onPress: view.Handler(() => { system.OpenExternal("https://github.com/ivan-cavero/opencode-plan-meter"); }),
-                    }),
-                ]),
-                ui.text("DAILY BUDGET HISTORY", { size: 10, weight: "semibold", color: "text-weaker", mt: 2 }),
-                ui.row({ align: "center", gap: 8 }, [
-                    ui.text(
-                        setup.historyFile != null
-                            ? setup.historyFile
-                            : setup.openai === null ? "Reading where it is kept…" : "Off · remembered in memory only",
-                        { size: 11, color: "text-weaker", grow: 1, wrap: true }),
-                    setup.historyFile != null
-                        ? ui.button({
-                            text: mark.id === "history-path" ? "Copied" : "Copy path", variant: "ghost", size: "small",
-                            onPress: view.Handler(() => {
-                                system.CopyText(setup.historyFile);
-                                copied.Set({ id: "history-path" });
-                                task.spawn(async () => {
-                                    await task.wait(2);
-                                    if (copied.Get().id === "history-path") copied.Set({ id: null });
-                                });
-                            }),
-                        })
-                        : ui.spacer({ w: 0 }),
-                ]),
-                ui.text(
-                    "OpenCode " + String(app.Version) + " · " + String(app.Channel) + " · window plugin contract " + String(ctx.contract),
-                    { size: 11, color: "text-weaker" }),
-            ]));
-
-            // --- Surfaces: what the plugin adds to the app, each one optional.
             const pref = prefs.Get();
-            const sw = (key, title, detail, checked) => ui.col({ key: "sw:" + key, pad: 10, gap: 2, radius: 10, fill: "surface-2" }, [
-                ui.row({ align: "center", gap: 10 }, [
-                    ui.col({ gap: 2, grow: 1 }, [
-                        ui.text(title, { size: 12, weight: "semibold", color: "text-strong" }),
-                        ui.text(detail, { size: 11, color: "text-weak", wrap: true }),
-                    ]),
+            const p = props != null ? String(props.entry != null ? props.entry : props.target || "") : "";
+            const tabValue = p === "providers" ? "setup" : p === "usage" ? "accounts" : settingsTab.Get().tab;
+            const body = [
+                ui.segmented({
+                    key: "settings-tabs",
+                    items: [
+                        { id: "accounts", key: "tab-accounts", label: "Accounts" },
+                        { id: "general", key: "tab-general", label: "General" },
+                        { id: "setup", key: "tab-setup", label: "Add provider" },
+                    ],
+                    value: tabValue,
+                    onChange: view.Handler((event) => { settingsTab.Set({ tab: event.value || "accounts" }); }),
+                }),
+            ];
+
+            if (tabValue === "general") {
+                const sw = (key, title, detail, checked) => ui.settingsRow(
+                    { id: "sw-" + key, title: title, description: detail },
                     ui.switch({
                         key: "switch:" + key,
                         checked: checked !== undefined ? checked : pref[key] === true,
                         onChange: view.Handler((event) => { setPref(key, event.checked === true); }),
                     }),
-                ]),
-            ]);
-            body.push(ui.text("SURFACES", { size: 10, weight: "semibold", color: "text-weaker", mt: 6 }));
-            body.push(sw("rings", "Header rings", "The account marks and the card beside the context meter."));
-            body.push(sw("plans", "Plans panel", "A side panel with every account. Reachable from the header card and Cmd/Ctrl+Shift+U; never added to the side panel's + menu."));
-            body.push(sw("pace", "Daily budget", "Under each weekly or monthly limit: what is left for today, the safe daily pace and the last seven days. Its history stays in the local file above.", pref.pace !== false));
-            body.push(sw("guides", "Providers panel", "The setup guides as a side panel too, for keeping them open while you run the commands."));
-
-            // --- Usage and providers side by side on a wide window, stacked on a narrow one.
-            const wide = !layout.Narrow();
-            const cardWidth = "full";
-            const usageColumn = ui.col({ key: "col-usage", gap: 10, grow: 1, minW: 0 }, usageSection(view, s, now, props, cardWidth));
-            const guidesColumn = ui.col({ key: "col-guides", gap: 10, grow: 1, minW: 0 }, guidesSection(view, s, setup));
-            body.push(ui.divider({ key: "hub-div", mt: 4, mb: 2 }));
-            if (wide) {
-                body.push(ui.row({ key: "hub-columns", gap: 16, align: "start", w: "full" }, [usageColumn, guidesColumn]));
-            } else {
-                body.push(usageColumn);
-                body.push(ui.divider({ key: "hub-div-2", mt: 6, mb: 2 }));
-                body.push(guidesColumn);
-            }
-
-            body.push(ui.text("Options live under plugins[0].options in ~/.config/opencode/opencode.json, and the OpenCode server reloads it. After a change to rune/, approve Subscription usage again in Settings > Extensions > Plugins.",
-                { size: 11, color: "text-weaker", wrap: true, mt: 4 }));
-
-            return ui.col({ pad: 4, gap: 10, maxW: 1100 }, body);
-        },
-    });
-
-    // The usage half of the page: what each account has left, with the same cards the Plans panel draws.
-    function usageSection(view, s, now, props, cardWidth) {
-        const out = [];
-        const all = s.report != null ? s.report.accounts : null;
-        const shownCards = all != null ? all.filter((a) => a.configured !== false) : [];
-        const width = cardWidth != null ? cardWidth : 600;
-        const totals = s.report != null && s.report.monthlyTotal != null ? s.report.monthlyTotal : [];
-        out.push(ui.row({ key: "hub-head", align: "center", gap: 8 }, [
-            ui.text("USAGE", { size: 10, weight: "semibold", color: "text-weaker", grow: 1 }),
-            ui.text(shownCards.length === 1 ? "1 account" : String(shownCards.length) + " accounts", { size: 11, color: "text-weaker" }),
-            ui.button({
-                text: "Refresh", variant: "ghost", size: "small",
-                onPress: view.Handler(() => { task.spawn(refresh, true); }),
-            }),
-        ]));
-        if (totals.length > 0) {
-            out.push(ui.row({ key: "hub-total", align: "center", gap: 8 }, [
-                ui.text("Total per month", { size: 12, color: "text-weak", grow: 1 }),
-                ui.text(totals.map(costMoney).join(" + "), { size: 13, weight: "semibold", color: "text-strong", tabular: true }),
-            ]));
-        }
-        if (shownCards.length > 0) {
-            for (let i = 0; i < shownCards.length; i++) {
-                const account = shownCards[i];
-                const costId = String(account.provider) + ":" + String(account.id);
-                const group = [card(account, width, now, {
-                    editing: renaming.Get().key,
-                    editor: nameEditor,
-                    onStart: view.Handler(() => {
-                        renaming.Set({ key: costId });
-                        nameEditor.SetText(account.label != null ? account.label : "");
-                        task.spawn(async () => {
-                            await task.wait(0.05);
-                            nameEditor.Focus();
-                        });
-                    }),
-                    onCancel: view.Handler(() => { renaming.Set({ key: null }); }),
-                    onSave: view.Handler(() => {
-                        const typed = nameEditor.Text();
-                        renaming.Set({ key: null });
-                        task.spawn(() => renameAccount(account, typed));
-                    }),
-                    onSubmit: view.Handler((event) => {
-                        const typed = event != null && typeof event.text === "string" ? event.text : nameEditor.Text();
-                        renaming.Set({ key: null });
-                        task.spawn(() => renameAccount(account, typed));
-                    }),
-                }, { pace: prefs.Get().pace !== false })];
-                if (costing.Get().key === costId) {
-                    group.push(ui.col({ key: "cost-edit:" + costId, w: "full", mt: 4, pad: 10, gap: 6, radius: 10, fill: "surface-1", border: "border-weak" }, [
-                        ui.text("Monthly price and renewal", { size: 12, weight: "semibold", color: "text-strong" }),
-                        ui.text("Amount like 9.50 EUR, or 0 if included in another subscription (e.g. Revolut) so it does not count in the total. Empty resets to the plan's default price.", { size: 11, color: "text-weaker", wrap: true }),
-                        ui.text("Price per month", { size: 11, color: "text-weak" }),
-                        ui.field({ key: "price-field:" + costId, w: "full", editor: priceEditor, placeholder: "9.50 EUR", size: "small" }),
-                        ui.text("Renews on (YYYY-MM-DD, optional)", { size: 11, color: "text-weak" }),
-                        ui.field({ key: "date-field:" + costId, w: "full", editor: dateEditor, placeholder: "2027-01-25", size: "small" }),
-                        ui.row({ gap: 6, mt: 2 }, [
-                            ui.button({
-                                text: "Save", variant: "primary", size: "small",
+                );
+                body.push(ui.settingsList({ key: "surfaces-list", title: "Surfaces" }, [
+                    sw("rings", "Header rings", "Account marks and their hover card beside the context meter."),
+                    sw("plans", "Plans panel", "Side panel with every account (Cmd/Ctrl+Shift+U)."),
+                    sw("pace", "Daily budget", "Under weekly and monthly limits: what is left today, the safe daily pace and the last 7 days.", pref.pace !== false),
+                    sw("guides", "Providers panel", "Keep the setup guides in a side panel too."),
+                ]));
+                const histPath = setup.historyFile != null
+                    ? setup.historyFile
+                    : setup.openai === null ? "Reading where the history is kept…" : "Off — remembered in memory only";
+                body.push(ui.settingsList({ key: "history-list", title: "Daily budget history" }, [
+                    ui.settingsRow({ id: "history-path", title: "Local history file", description: histPath },
+                        setup.historyFile != null
+                            ? ui.button({
+                                text: mark.id === "history-path" ? "Copied" : "Copy path", variant: "outline", size: "small",
                                 onPress: view.Handler(() => {
-                                    const price = priceEditor.Text();
-                                    const date = dateEditor.Text();
+                                    system.CopyText(setup.historyFile);
+                                    copied.Set({ id: "history-path" });
                                     task.spawn(async () => {
-                                        const ok = await saveCost(account, price, date);
-                                        if (ok) costing.Set({ key: null });
+                                        await task.wait(2);
+                                        if (copied.Get().id === "history-path") copied.Set({ id: null });
                                     });
                                 }),
-                            }),
-                            ui.button({ text: "Cancel", variant: "ghost", size: "small", onPress: view.Handler(() => { costing.Set({ key: null }); }) }),
-                        ]),
+                            })
+                            : ui.spacer({ w: 0 }),
+                    ),
+                    ui.settingsRow({ id: "about-privacy", title: "Privacy", description: "Allowances are read straight from each provider. The local file keeps percentages and reset times only; nothing is uploaded." },
+                        ui.button({ text: "GitHub", variant: "outline", size: "small", onPress: view.Handler(() => { system.OpenExternal("https://github.com/ivan-cavero/opencode-plan-meter"); }) })),
+                ]));
+                body.push(ui.text(
+                    "v" + (setup.version != null ? setup.version : "1.x") + " · OpenCode " + String(app.Version) + " · contract " + String(ctx.contract),
+                    { size: 11, color: "text-weaker" }));
+            } else if (tabValue === "setup") {
+                body.push(ui.col({ key: "setup-tab-guides", w: "full", gap: 12 }, guidesSection(view, s, setup)));
+            } else {
+                const all = s.report != null ? s.report.accounts : null;
+                const shown = all != null ? all.filter((a) => a.configured !== false) : [];
+                const totals = s.report != null && s.report.monthlyTotal != null ? s.report.monthlyTotal : [];
+                const rows = [];
+                if (totals.length > 0) {
+                    rows.push(ui.row({ key: "settings-total", w: "full", px: 16, py: 12, align: "center", gap: 8 }, [
+                        ui.text("Total per month", { size: 13, weight: "semibold", color: "text-strong", grow: 1 }),
+                        ui.text(totals.map(costMoney).join(" + "), { size: 13, weight: "semibold", color: "text-strong", tabular: true }),
                     ]));
-                } else {
-                    const priceLabel = account.cost != null
-                        ? (Number(account.cost.amount) === 0
-                            ? "Free (0, not added to total)"
-                            : "Pays " + costMoney(account.cost) + " / month")
-                        : "Default price not set";
-                    group.push(ui.row({ key: "cost-row:" + costId, align: "center", gap: 6, px: 2 }, [
-                        ui.text(priceLabel, { size: 11, color: "text-weak", grow: 1, wrap: true }),
+                }
+                for (let i = 0; i < shown.length; i++) {
+                    const a = shown[i];
+                    const ws = a.windows != null ? a.windows : [];
+                    const parts = [];
+                    for (let wi = 0; wi < ws.length; wi++) {
+                        const w = ws[wi];
+                        const left = Math.max(0, Math.floor(100 - toNumber(w.usedPct, 0)));
+                        parts.push((w.shortLabel != null ? w.shortLabel : w.label) + " " + left + "%");
+                    }
+                    let detail = parts.length > 0 ? parts.join(" · ") : a.limitless === true ? "Unlimited plan" : a.status !== "ok" && a.error != null ? String(a.error) : "No limits reported";
+                    if (a.renewsAt != null) detail += " · renews " + String(a.renewsAt).slice(0, 10);
+                    const priceText = a.cost == null ? "Not set" : Number(a.cost.amount) === 0 ? "Free" : costMoney(a.cost) + "/mo";
+                    rows.push(ui.row({ key: "acct-row-" + String(a.provider) + "-" + String(a.id), w: "full", px: 16, py: 11, align: "center", gap: 12 }, [
+                        a.icon != null ? ui.icon(a.icon, { size: 16, color: a.color != null ? ui.hex(a.color) : "icon-base" }) : ui.spacer({ w: 0, h: 0 }),
+                        ui.col({ grow: 1, minW: 0, gap: 3 }, [
+                            ui.row({ align: "center", gap: 6 }, [
+                                ui.text(a.label != null ? a.label : a.id, { size: 13, weight: "semibold", color: "text-strong", truncate: true }),
+                                a.planLabel != null ? ui.pill({ text: a.planLabel }) : ui.spacer({ w: 0, h: 0 }),
+                            ]),
+                            ui.text(detail, { size: 11, color: "text-weaker", wrap: true }),
+                        ]),
+                        ui.text(priceText, { size: 12, weight: "semibold", color: a.cost != null && Number(a.cost.amount) === 0 ? "text-weak" : "text-strong", tabular: true }),
                         ui.button({
-                            text: "Edit cost", variant: "ghost", size: "small",
-                            onPress: view.Handler(() => {
-                                costing.Set({ key: costId });
-                                priceEditor.SetText(account.cost != null ? String(account.cost.amount) : "");
-                                dateEditor.SetText(account.renewsAt != null ? String(account.renewsAt).slice(0, 10) : "");
-                                task.spawn(async () => {
-                                    await task.wait(0.05);
-                                    priceEditor.Focus();
-                                });
-                            }),
+                            text: "Edit price", variant: "outline", size: "small",
+                            onPress: view.Handler(() => { openEditAccount(a); }),
                         }),
                     ]));
                 }
-                out.push(ui.col({ key: "usage-item:" + costId, gap: 2 }, group));
+                if (rows.length === 0) {
+                    rows.push(ui.row({ key: "no-accounts", w: "full", px: 16, py: 14, align: "center", justify: "between" }, [
+                        ui.text(s.report != null ? "No provider set up yet." : "Reading your accounts…", { size: 12, color: "text-weak" }),
+                        ui.button({ text: "Add a provider", variant: "outline", size: "small", onPress: view.Handler(() => { settingsTab.Set({ tab: "setup" }); }) }),
+                    ]));
+                }
+                body.push(ui.settingsList({ key: "accounts-list", title: "Accounts" }, rows));
+                body.push(ui.row({ key: "accounts-foot", w: "full", align: "center", gap: 8 }, [
+                    ui.text("Currencies are summed separately, never converted.", { size: 11, color: "text-weaker", grow: 1, wrap: true }),
+                    ui.button({ text: "Refresh", variant: "ghost", size: "small", onPress: view.Handler(() => { task.spawn(refresh, true); }) }),
+                ]));
             }
-        } else if (s.report != null) {
-            out.push(ui.text("No provider is set up yet. Its steps are on the right.", { size: 12, color: "text-weak", wrap: true }));
-        } else {
-            out.push(ui.text("Reading the first report.", { size: 12, color: "text-weaker" }));
-        }
-        return out;
-    }
+
+            return ui.col({ key: "subscription-settings", w: "full", maxW: 820, gap: 16 }, body);
+        },
+    });
 
     // The setup half: what this machine has, then one block per provider.
     function guidesSection(view, s, setup) {
@@ -1190,7 +1200,7 @@ function setup(ctx) {
                     ? [
                         ui.button({
                             text: "Add provider", variant: "primary", size: "small", grow: 1,
-                            onPress: view.Handler(() => { hover.Set({ open: false }); layout.OpenSettings("add"); }),
+                            onPress: view.Handler(() => { hover.Set({ open: false }); settingsTab.Set({ tab: "setup" }); layout.OpenSettings("add"); }),
                         }),
                         ui.button({
                             text: "Open Plans panel", variant: "outline", size: "small", grow: 1,
@@ -1269,7 +1279,7 @@ function setup(ctx) {
             if (!prefs.Get().rings || !needsSetup(state.Get().report)) return null;
             return ui.button({
                 key: "setup-pill", text: "Set up usage", icon: "plus", variant: "outline", size: "small",
-                onPress: view.Handler(() => { layout.OpenSettings("add"); }),
+                onPress: view.Handler(() => { settingsTab.Set({ tab: "setup" }); layout.OpenSettings("add"); }),
             });
         },
     });
@@ -1293,7 +1303,7 @@ function setup(ctx) {
                     { size: 11, color: "text-weak", grow: 1, truncate: true }),
                 ui.button({
                     text: "Set up a provider", variant: "primary", size: "small",
-                    onPress: view.Handler(() => { layout.OpenSettings("add"); }),
+                    onPress: view.Handler(() => { settingsTab.Set({ tab: "setup" }); layout.OpenSettings("add"); }),
                 }),
                 ui.button({
                     text: "Later", variant: "ghost", size: "small",
