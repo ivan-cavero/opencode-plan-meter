@@ -3,6 +3,10 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.13.4 - 2026-12-28
+
+- All default monthly price presets are now in **euros**: ChatGPT Plus is **€20** (was $20 USD) and ChatGPT Pro is **€200** (was $200), joining ChatGPT Go €8, OpenDesign Go €8, Tarka €9.50 and Claude Pro €18. A price you saved manually in Settings still wins; clear its field to fall back to the euro default.
+
 ## 1.13.3 - 2026-12-28
 
 - Reorganised **Settings → Subscription usage** with native OpenCode components: a segmented bar over one clean column of settings rows, instead of an About card, four large switch cards and two side-by-side columns of account cards and setup guides.

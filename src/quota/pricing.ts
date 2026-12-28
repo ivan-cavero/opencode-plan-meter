@@ -19,10 +19,10 @@ export const PRESETS: readonly PricePreset[] = [
   { provider: "opendesign", plan: "Go", amount: 8, currency: "EUR" },
   { provider: "anthropic", plan: "Pro", amount: 18, currency: "EUR" },
   { provider: "anthropic", plan: "Max", amount: 100, currency: "EUR" },
-  // Plus and Pro are billed in dollars by the vendor, so they stay dollars: the total never converts.
+  // Every default preset is in euros so one sum covers them all; stored overrides can still use USD.
   { provider: "chatgpt", plan: "Go", amount: 8, currency: "EUR" },
-  { provider: "chatgpt", plan: "Plus", amount: 20, currency: "USD" },
-  { provider: "chatgpt", plan: "Pro", amount: 200, currency: "USD" },
+  { provider: "chatgpt", plan: "Plus", amount: 20, currency: "EUR" },
+  { provider: "chatgpt", plan: "Pro", amount: 200, currency: "EUR" },
 ];
 
 export function presetCost(provider: string, planLabel: string | undefined): UsageCost | undefined {

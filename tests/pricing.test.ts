@@ -11,7 +11,8 @@ const report = (...accounts: UsageAccount[]): UsageReport => ({ fetchedAt: "2026
 
 test("a preset fills the price from the plan the provider reports", () => {
   assert.deepEqual(presetCost("tarka", "Unlimited"), { amount: 9.5, currency: "EUR", period: "month" });
-  assert.deepEqual(presetCost("chatgpt", "Plus"), { amount: 20, currency: "USD", period: "month" });
+  assert.deepEqual(presetCost("chatgpt", "Plus"), { amount: 20, currency: "EUR", period: "month" });
+  assert.deepEqual(presetCost("chatgpt", "Pro"), { amount: 200, currency: "EUR", period: "month" });
     assert.deepEqual(presetCost("opendesign", "Go"), { amount: 8, currency: "EUR", period: "month" });
 });
 
@@ -34,6 +35,15 @@ test("the monthly total sums per currency and never converts", () => {
     { amount: 20, currency: "USD", period: "month" },
   ]);
     assert.deepEqual(out.accounts[2]?.cost, { amount: 8, currency: "EUR", period: "month" });
+});
+
+test("all default presets sum into one euro total", () => {
+  const out = applyCosts(
+    report(account("chatgpt", "go", "Go"), account("chatgpt", "plus", "Plus"), account("tarka", "main", "Unlimited")),
+    new Map(),
+    new Map(),
+  );
+  assert.deepEqual(out.monthlyTotal, [{ amount: 37.5, currency: "EUR", period: "month" }]);
 });
 
 test("a limitless account keeps no windows and its own counters", () => {
