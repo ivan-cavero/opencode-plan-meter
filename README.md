@@ -14,6 +14,10 @@ OpenCode Desktop (the app used to be called OpenCode Rune; the plugin still live
 - **Plans panel**: one card per account with allowance, resets and wallet. It is opt-in: it is not listed in the
   side panel's **+** menu or its New tab view, and it opens from the header card or from its command (**Ctrl+Shift+U**
   by default, rebindable in *Settings → Shortcuts*).
+- **Daily budget** (pace): inside each account card, under every weekly or monthly limit, what is left for today,
+  the safe daily pace that lasts to the reset, tomorrow's compensating budget and a seven-day strip of daily spend
+  against the even plan. Its history is kept by the server in one JSON file that can live in a synced folder, so
+  every PC shares it. See [Daily budget](#daily-budget-pace).
 
 | Provider | What it shows | Where the numbers come from |
 | --- | --- | --- |
@@ -146,11 +150,11 @@ The plugin has one page of its own, *Settings → Subscription usage*, opened by
 header card, by the *Set up a usage provider* command, or from Settings search. It holds the whole plugin in one
 organized page:
 
-- **About**: what the plugin reads, that nothing is uploaded and no history is kept, the release it runs, the
-  app and contract it runs on, and a GitHub button.
-- **Surfaces**: a switch for each thing the plugin adds — the header rings, the Plans panel, and an optional
-  Providers panel that repeats the guides beside a session. A switch turns the surface off everywhere, and the
-  command follows it.
+- **About**: what the plugin reads, that nothing is uploaded and where the daily budget history is kept (with a
+  **Copy path** button), the release it runs, the app and contract it runs on, and a GitHub button.
+- **Surfaces**: a switch for each thing the plugin adds — the header rings, the Plans panel, the daily budget
+  (on by default) and an optional Providers panel that repeats the guides beside a session. A switch turns the
+  surface off everywhere, and the command follows it.
 - **Usage and Providers**: side by side on a wide window, stacked on a narrow one. Usage is the same account
   cards the Plans panel draws, with the pencil to rename an account and **Refresh** to read every provider now.
 - **Providers** (right column): **Detected** says what this machine already has, such as an OpenCode OpenAI
@@ -166,6 +170,48 @@ panel flags an OpenCode OpenAI sign-in, which the ChatGPT card already borrows w
 A provider with no credential source at all reports `configured: false` and no longer draws a warning card: it
 is left out of the Plans panel and the header card, and the Subscription usage page is where its steps live. A
 provider that is set up but fails to read still shows its card, with the reason.
+
+## Daily budget (pace)
+
+A weekly or monthly allowance tells you how much is left, not whether it will last. For every window of two days
+or more (weekly, 30-day, any longer custom limit) Plan Meter spreads the allowance evenly across the cycle and draws,
+inside the account card under that window's meter, as a quiet section separated by a divider:
+
+- **Daily budget** header with the status on its right: *On pace*, *N% saved*, *N% over pace* or *Over today*.
+- **Today**: how much is still usable today, red *N% over today* once the day's share is spent.
+- **Safe per day**: the most that can be spent per day from now on (remaining allowance ÷ days left) and still reach
+  the reset without running out. Beside it, **Tomorrow** shows what a full day tomorrow allows, or **Until reset**
+  on the last day.
+- **Last 7 days**: a full-width strip with one bar per local day, its height and colour against that day's planned
+  share (green under or on plan, amber a little over, red well over).
+
+With 100% being the whole cycle, a weekly limit allows 14.3% a day. At Wednesday noon, 50% spent shows
+*Over today*, *7.1% over today*, *Safe per day 11.1%* and *Tomorrow 7.1%*; 20% spent shows *15.7% saved*,
+*22.9% left today*, *Safe per day 17.8%* and *Tomorrow 37.1%*. Five-hour windows get no daily budget. Cards show the
+full block for their first paced window and a one-line summary for any further window; the header hover card uses
+only the one-line summary.
+
+### Where the history lives and how to share it across PCs
+
+Providers only report the current percentage, so the server half records the highest reading it sees each local
+day for each long window. That high-water mark makes the history safe to share: a day's spend is the growth from
+the previous day's reading, so repeated polls never add up, and two machines reading the same account merge by
+taking the highest reading per day.
+
+- **Default file**: `~/.plan-meter/usage-history.json` on each machine, shown in *Settings → Subscription usage*
+  with a **Copy path** button. It holds window ids, percentages and reset times only — no token, prompt, account
+  name or wallet amount.
+- **One history on every PC**: point `historyFile` at the same file in a folder your cloud service syncs (OneDrive,
+  Dropbox, iCloud Drive, Syncthing...). Each machine reads the file before every report, merges it with what it
+  already knows, and writes it back atomically when something changed, which also repairs a synced copy that fell
+  behind.
+- **Memory only**: `historyFile: false` keeps the history for the life of the server process and writes nothing.
+
+```jsonc
+"options": {
+  "historyFile": "C:\\Users\\me\\OneDrive\\plan-meter\\usage-history.json"
+}
+```
 
 ## Renaming accounts
 
@@ -195,7 +241,8 @@ Options go in the plugin entry of `opencode.json`; all are optional.
         "workspaceId": "...",                         // OpenDesign workspace (default: discovered)
         "opendesignAccounts": [],                     // see docs/opendesign.md
         "nanAccounts": [],                           // see docs/nan.md
-        "commandcodeAccounts": []                    // see docs/commandcode.md
+        "commandcodeAccounts": [],                   // see docs/commandcode.md
+        "historyFile": "C:\\Users\\me\\OneDrive\\plan-meter\\usage-history.json" // daily budget history (default ~/.plan-meter/usage-history.json; false = memory only)
       }
     }
   ]
@@ -265,7 +312,10 @@ percentages only.
 
 ## Security
 
-- Credentials are read from files the official tools already maintain; Plan Meter stores nothing.
+- Credentials are read from files the official tools already maintain and Plan Meter copies none of them. Its
+  only written state is the daily budget history (`~/.plan-meter/usage-history.json`, or the `historyFile` you
+  choose): window ids, percentages and reset times. Put it in a synced folder only if you want it to sync with
+  that cloud account.
 - `vela` runs with an argument vector and no shell. For OpenDesign the saved session key is also used on the
   server to call the billing API; it never leaves the server process.
 - Extra OpenDesign accounts live in `~/.plan-meter/*` and hold live keys: do not share or commit them.

@@ -6,6 +6,7 @@ import { LABEL_MAX, UsageRpc } from "./rpc.ts";
 import type { UsageReport } from "./rpc.ts";
 import { applyLabels, labelKey, LABEL_PREFIX } from "./src/quota/labels.ts";
 import { collectUsage } from "./src/quota/index.ts";
+import { createPaceStore, resolveHistoryFile } from "./src/pace.ts";
 import type { ChatgptCredential, CollectOptions } from "./src/quota/types.ts";
 
 /**
@@ -87,6 +88,12 @@ export default Plugin.define({
       enabled: Array.isArray(options.enabled) ? (options.enabled as string[]) : undefined,
     };
 
+    // The daily budget history: a small JSON file of daily high-water marks. Point historyFile at a
+    // folder a cloud service syncs to keep one history across machines; false keeps it in memory.
+    const historyFile = resolveHistoryFile(options.historyFile);
+    const pace = createPaceStore(historyFile);
+    const withPace = (report: UsageReport): Promise<UsageReport> => pace.apply(report, Date.now());
+
     // Whether OpenCode itself holds an OpenAI sign-in, which the ChatGPT reader can borrow.
     const openaiConnected = async (): Promise<boolean> => {
       try {
@@ -141,7 +148,7 @@ export default Plugin.define({
     const registration = await ctx.rpc.register(UsageRpc, {
       report: async (input) => {
         const force = (input as { force?: boolean } | undefined)?.force === true;
-        return { report: await withLabels(await collectUsage(collect, force)) };
+        return { report: await withPace(await withLabels(await collectUsage(collect, force))) };
       },
       rename: async (raw) => {
         const input = raw as { provider: string; id: string; label: string };
@@ -151,9 +158,14 @@ export default Plugin.define({
         const label = input.label.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, LABEL_MAX);
         if (label === "") await ctx.storage.remove(labelKey(provider, id));
         else await ctx.storage.set(labelKey(provider, id), label);
-        return { report: await withLabels(await collectUsage(collect, false)) };
+        return { report: await withPace(await withLabels(await collectUsage(collect, false))) };
       },
-      setup: async () => ({ openai: await openaiConnected(), codex: codexInstalled(), version: pluginVersion() }),
+      setup: async () => ({
+        openai: await openaiConnected(),
+        codex: codexInstalled(),
+        version: pluginVersion(),
+        historyFile: historyFile ?? "",
+      }),
     });
 
     return () => {

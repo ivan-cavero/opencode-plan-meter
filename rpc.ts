@@ -20,6 +20,47 @@ export type UsageWindow = {
   readonly resetsAt?: string;
   /** Window length in seconds, when the provider states it. */
   readonly durationSeconds?: number;
+  /** Daily budget, present for weekly, monthly and any window of two days or more. */
+  readonly pace?: UsagePace;
+};
+
+/** One day of a long window's history: what was spent and what the even pace allowed. */
+export type UsagePaceDay = {
+  /** Local calendar day, `YYYY-MM-DD`. */
+  readonly date: string;
+  /** Weekday abbreviation for the card, e.g. `Mo`. */
+  readonly label: string;
+  /** Percent of the window's allowance spent that day, from the growth of the provider's reading. */
+  readonly spent: number;
+  /** Percent the even pace allowed that day; partial on the first and last day of a cycle. */
+  readonly planned: number;
+  /** True for the local day the report was read on. */
+  readonly today?: boolean;
+};
+
+/**
+ * The daily budget for one long window (weekly, monthly or any window of two days or more).
+ * All amounts are percent points of that window's allowance.
+ */
+export type UsagePace = {
+  /** 100 / the window's length in days: the even allowance for a full day. */
+  readonly dailyAllowance: number;
+  /** Remaining allowance divided by the days left: the most that keeps it lasting to the reset. */
+  readonly safePace: number;
+  /** What is still usable today after past days' over- or underspending; negative means over. */
+  readonly todayLeft: number;
+  /** Today's share of the window under the even pace; partial on the first and last day. */
+  readonly todayTotal: number;
+  /** Percent of today's share already consumed, 0-100. */
+  readonly todayConsumed: number;
+  /** Percent ahead of the even pace; negative means banked. */
+  readonly ahead: number;
+  /** What can be used tomorrow if nothing more is spent today. */
+  readonly tomorrowBudget: number;
+  /** Days until the window resets, fractional. */
+  readonly daysLeft: number;
+  /** The last seven local days, oldest first. */
+  readonly history: readonly UsagePaceDay[];
 };
 
 export type UsageBalance = {
@@ -65,6 +106,46 @@ export type UsageReport = {
 const string = { type: "string" } as const;
 const number = { type: "number" } as const;
 
+const paceDaySchema = {
+  type: "object",
+  properties: {
+    date: string,
+    label: string,
+    spent: number,
+    planned: number,
+    today: { type: "boolean" },
+  },
+  required: ["date", "label", "spent", "planned"],
+  additionalProperties: false,
+} as const;
+
+const paceSchema = {
+  type: "object",
+  properties: {
+    dailyAllowance: number,
+    safePace: number,
+    todayLeft: number,
+    todayTotal: number,
+    todayConsumed: number,
+    ahead: number,
+    tomorrowBudget: number,
+    daysLeft: number,
+    history: { type: "array", items: paceDaySchema },
+  },
+  required: [
+    "dailyAllowance",
+    "safePace",
+    "todayLeft",
+    "todayTotal",
+    "todayConsumed",
+    "ahead",
+    "tomorrowBudget",
+    "daysLeft",
+    "history",
+  ],
+  additionalProperties: false,
+} as const;
+
 const windowSchema = {
   type: "object",
   properties: {
@@ -74,6 +155,7 @@ const windowSchema = {
     usedPct: number,
     resetsAt: string,
     durationSeconds: number,
+    pace: paceSchema,
   },
   required: ["id", "label", "shortLabel", "usedPct"],
   additionalProperties: false,
@@ -134,8 +216,10 @@ const setupSchema = {
     codex: { type: "boolean" },
     /** This plugin's own release, as its package states it. */
     version: { type: "string" },
+    /** Where the daily budget history is kept, or an empty string when it is memory-only. */
+    historyFile: { type: "string" },
   },
-  required: ["openai", "codex", "version"],
+  required: ["openai", "codex", "version", "historyFile"],
   additionalProperties: false,
 } as const;
 

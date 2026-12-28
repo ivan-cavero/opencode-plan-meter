@@ -1,6 +1,6 @@
 {
   "name": "opencode-plan-meter",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "private": true,
   "type": "module",
   "description": "Subscription allowance meters (OpenDesign, Claude, NaN, ChatGPT, Command Code) as a side panel in OpenCode Rune",
@@ -17,6 +17,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "smoke": "node scripts/smoke.ts",
+    "check:pace": "node scripts/pace-check.ts",
     "plugin:install": "node scripts/install.mjs",
     "plugin:uninstall": "node scripts/uninstall.mjs",
     "plugin:add-opendesign": "node scripts/add-opendesign-account.mjs",

@@ -3,6 +3,21 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.10.0 — 2026-12-19
+
+- **Daily budget**: every weekly or monthly limit (any window of two days or more) now shows, inside the account
+  card under its meter, what is left for today, the safe daily pace that lasts to the reset, tomorrow's
+  compensating budget, and a seven-day strip of daily spend against the even plan. Five-hour windows are
+  unchanged, and the **Daily budget** switch in *Settings → Subscription usage* turns the block off (on by
+  default).
+- The server keeps the history in `~/.plan-meter/usage-history.json` (window ids, percentages and reset times only)
+  and paints it onto each report. Point `historyFile` at a file in a synced folder (OneDrive, Dropbox, iCloud...)
+  to share one history across machines: readings merge by daily high-water mark, so repeated polls or two PCs
+  never double-count, and a stale synced copy is repaired. `historyFile: false` keeps it in memory only.
+- *Settings → Subscription usage* shows the history path with **Copy path**, and the About text says what the
+  history keeps. The header card and the Plans selector show a one-line summary for paced windows.
+- The window plugin changed: approve **Subscription usage** again in *Settings → Extensions → Plugins*.
+
 ## 1.9.1 — 2026-12-16
 
 - The empty state moved to a full-width strip under the window (`window.bottom`), the one slot that is mounted on

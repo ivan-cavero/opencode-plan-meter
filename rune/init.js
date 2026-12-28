@@ -86,13 +86,117 @@ function fmtCredits(n) {
     return n < 0 ? "-" + body : body;
 }
 
-function meter(key, w, width, nowSeconds) {
+// Percent points, with one decimal above 1 and two below, so a monthly budget's 0.04% is not "0%".
+function fmtPct(n) {
+    if (!finite(n)) return "—";
+    const abs = Math.abs(n);
+    const digits = abs > 0 && abs < 1 ? 2 : 1;
+    let text = abs.toFixed(digits);
+    if (text.indexOf(".") >= 0) text = text.replace(/\.?0+$/, "");
+    return (n < -0.0001 ? "−" : "") + text + "%";
+}
+
+// What the day says about the pace: over today is the urgent one, then ahead or behind the even line.
+function paceStatus(pace) {
+    const todayLeft = toNumber(pace.todayLeft, 0);
+    const ahead = toNumber(pace.ahead, 0);
+    const daily = Math.max(0.01, toNumber(pace.dailyAllowance, 0));
+    if (todayLeft < -0.05) return { text: "Over today", color: "status-danger" };
+    if (ahead > 0.05) {
+        return { text: fmtPct(ahead) + " over pace", color: ahead > daily * 0.5 ? "status-danger" : "status-warning" };
+    }
+    if (ahead < -0.05) return { text: fmtPct(-ahead) + " saved", color: "status-success" };
+    return { text: "On pace", color: "status-success" };
+}
+
+// Seven columns sharing the card width, each day's spend relative to that day's share of the window.
+// A normal day fills the strip, an over day goes red.
+function paceHistory(pace, key) {
+    const days = pace.history != null ? pace.history : [];
+    if (days.length === 0) return null;
+    const bars = [];
+    for (let i = 0; i < days.length; i++) {
+        const day = days[i];
+        const spent = Math.max(0, toNumber(day.spent, 0));
+        const planned = Math.max(0, toNumber(day.planned, 0));
+        const ratio = planned > 0 ? spent / planned : spent > 0 ? 1 : 0;
+        const h = spent <= 0 ? 2 : clamp(Math.round(ratio * 22), 2, 22);
+        const fill = spent <= 0
+            ? "surface-3"
+            : spent > planned * 1.25
+                ? "status-danger"
+                : spent > planned + 0.05
+                    ? "status-warning"
+                    : "status-success";
+        bars.push(ui.col({ key: "ph:" + key + ":" + String(day.date), grow: 1, gap: 3, align: "center" }, [
+            ui.box({ h: 22 - h }),
+            ui.box({ w: "full", h: h, radius: 2, fill: fill }),
+            ui.text(day.label != null ? day.label : "", { size: 10, color: day.today === true ? "text-strong" : "text-weaker" }),
+        ]));
+    }
+    return ui.row({ key: "pace-history:" + key, gap: 5, align: "end" }, bars);
+}
+
+/**
+ * The daily budget under a long window: a quiet strip inside the account card, using the card's own
+ * label and number sizes. Today's remaining budget, the safe daily pace and tomorrow's budget sit
+ * in three columns, above a seven-day strip of daily spend against the even plan.
+ */
+function paceBlock(pace, key) {
+    const status = paceStatus(pace);
+    const left = toNumber(pace.todayLeft, 0);
+    const safe = Math.max(0, toNumber(pace.safePace, 0));
+    const tomorrow = toNumber(pace.tomorrowBudget, 0);
+    const daysLeft = Math.max(0, toNumber(pace.daysLeft, 0));
+    const over = left < -0.05;
+    const none = !over && left <= 0.05;
+    const todayValue = over ? fmtPct(-left) : none ? "0%" : fmtPct(left);
+    const todayLabel = over ? "over today" : "left today";
+    const todayColor = over || none ? "status-danger" : "text-strong";
+    const safeValue = fmtPct(safe);
+    const tomorrowValue = tomorrow <= 0.05 ? "0%" : fmtPct(tomorrow);
+    const tomorrowLabel = daysLeft < 1.95 ? "until reset" : "tomorrow";
+    const tomorrowColor = tomorrow <= 0.05 ? "status-danger" : "text-strong";
+    const stat = (value, label, color) => ui.col({ grow: 1, gap: 1 }, [
+        ui.text(value, { size: 13, weight: "semibold", tabular: true, color: color }),
+        ui.text(label, { size: 11, color: "text-weaker" }),
+    ]);
+    const children = [
+        ui.divider({ key: "pace-div:" + key }),
+        ui.row({ align: "center", gap: 8 }, [
+            ui.text("Daily budget", { size: 12, color: "text-weak", grow: 1 }),
+            ui.text(status.text, { size: 12, weight: "semibold", color: status.color }),
+        ]),
+        ui.row({ gap: 8 }, [
+            stat(todayValue, todayLabel, todayColor),
+            stat(safeValue, "safe per day", "text-strong"),
+            stat(tomorrowValue, tomorrowLabel, tomorrowColor),
+        ]),
+    ];
+    const history = paceHistory(pace, key);
+    if (history != null) children.push(history);
+    return ui.col({ key: "pace:" + key, mt: 6, gap: 6 }, children);
+}
+
+// The one-line version for the header card, where a full block would make the list too tall.
+function paceLine(pace, key) {
+    const left = toNumber(pace.todayLeft, 0);
+    const safe = Math.max(0, toNumber(pace.safePace, 0));
+    const head = left < -0.05
+        ? fmtPct(-left) + " over today"
+        : left <= 0.05 ? "No budget left today" : fmtPct(left) + " left today";
+    const tail = safe >= 99.5 ? "use it all" : fmtPct(safe) + "%/day";
+    const color = left < -0.05 ? "status-danger" : toNumber(pace.ahead, 0) > 0.5 ? "status-warning" : "text-weak";
+    return ui.text(head + " · " + tail, { key: "pace-line:" + key, size: 10, color: color, mt: 1, tabular: true });
+}
+
+function meter(key, w, width, nowSeconds, paceMode) {
     const used = clamp(toNumber(w.usedPct, 0), 0, 100);
     const left = Math.floor(100 - used);
     // A numeric width draws in points; "full" lets the meter take its parent's width, for a card in a column.
     const track = width === "full" ? "full" : width;
     const fillW = width === "full" ? String(Math.max(0, Math.floor(used)) ) + "%" : Math.max(0, Math.floor(width * used / 100));
-    return ui.col({ key: key, gap: 4, mt: 10 }, [
+    const children = [
         ui.row({ align: "center" }, [
             ui.text(w.label != null ? w.label : "Limit", { size: 12, color: "text-weak", grow: 1, truncate: true }),
             ui.text("{1}% left", { size: 12, weight: "semibold", tabular: true }, left),
@@ -101,14 +205,17 @@ function meter(key, w, width, nowSeconds) {
             ui.box({ w: fillW, h: 6, radius: 3, fill: toneColor(used) }),
         ]),
         ui.text(untilText(w.resetsAt, nowSeconds), { size: 11, color: "text-weaker" }),
-    ]);
+    ];
+    if (w.pace != null && paceMode === "full") children.push(paceBlock(w.pace, key));
+    else if (w.pace != null && paceMode === "line") children.push(paceLine(w.pace, key));
+    return ui.col({ key: key, gap: 4, mt: 10 }, children);
 }
 
 /**
  * One account's card. The rename wiring is null outside the Plans panel; there it carries the panel's
  * single name editor and the handlers that start, save and cancel editing.
  */
-function card(account, width, nowSeconds, rename) {
+function card(account, width, nowSeconds, rename, opts) {
     // Icon and tint come from the server (see PROVIDERS), so a new provider needs no change here.
     const iconColor = account.color != null ? ui.hex(account.color) : "text-strong";
     const inner = width === "full" ? "full" : Math.max(80, width - 24);
@@ -154,11 +261,16 @@ function card(account, width, nowSeconds, rename) {
         ui.box({ w: 7, h: 7, radius: 4, fill: ok ? "status-success" : "status-danger" }),
         ui.text(statusLine, { size: 11, color: "text-weak", grow: 1, wrap: true }),
     ]));
+    // The first long window carries the full daily budget block; any further ones get its one-line form.
+    const showPace = opts != null && opts.pace === true;
+    let paceBlocks = 0;
     const windows = account.windows != null ? account.windows : [];
     for (let i = 0; i < windows.length; i++) {
         const w = windows[i];
         const id = w.id != null ? w.id : i + 1;
-        children.push(meter(String(account.id) + ":" + String(id), w, inner, nowSeconds));
+        const paceMode = showPace && w.pace != null ? (paceBlocks === 0 ? "full" : "line") : null;
+        children.push(meter(String(account.id) + ":" + String(id), w, inner, nowSeconds, paceMode));
+        if (paceMode === "full") paceBlocks += 1;
     }
     if (account.balance != null) {
         const bal = account.balance;
@@ -405,7 +517,7 @@ function setup(ctx) {
     const app = ctx.GetService("App");
     const state = store.Memory("state", { loading: false, report: null, error: null });
     // What OpenCode itself already knows: whether it holds an OpenAI sign-in the ChatGPT card can borrow.
-    const setupState = store.Memory("setup", { openai: null, codex: null, version: null });
+    const setupState = store.Memory("setup", { openai: null, codex: null, version: null, historyFile: null });
     // Which guide's prompt was copied, so the button can say so for a couple of seconds.
     const copied = store.Memory("copied", { id: null });
     // The account whose name is being typed, as "provider:id", and the name typed into the one editor.
@@ -429,6 +541,7 @@ function setup(ctx) {
                     openai: res.json.output.openai === true,
                     codex: res.json.output.codex === true,
                     version: typeof res.json.output.version === "string" ? res.json.output.version : null,
+                    historyFile: typeof res.json.output.historyFile === "string" && res.json.output.historyFile !== "" ? res.json.output.historyFile : null,
                 });
             }
         } catch {
@@ -549,7 +662,7 @@ function setup(ctx) {
                             renaming.Set({ key: null });
                             task.spawn(() => renameAccount(account, typed));
                         }),
-                    }));
+                    }, { pace: prefs.Get().pace !== false }));
                 }
             } else if (!s.loading && s.report != null) {
                 body.push(ui.text("No provider is set up yet. Set a provider up in Settings > Usage providers, or press its shortcut.", { key: "empty", size: 12, color: "text-weak", wrap: true }));
@@ -589,8 +702,8 @@ function setup(ctx) {
                 ui.text(
                     "Reads each provider's own usage API with the account you already have, and shows what is left " +
                     "in the session header and here. It asks a provider only for its allowance: percentages, reset " +
-                    "times, plan names and wallet. Nothing is uploaded, no usage history is kept, and it never touches " +
-                    "another provider's data.",
+                    "times, plan names and wallet. Nothing is uploaded. The daily budget keeps a small history of " +
+                    "those percentages in one local JSON file, and it never touches another provider's data.",
                     { size: 11, color: "text-weak", wrap: true }),
                 ui.row({ align: "center", gap: 8, mt: 2 }, [
                     ui.text("Private: reads stay between this machine and your providers. No telemetry.", { size: 11, color: "text-weaker", grow: 1, wrap: true }),
@@ -599,6 +712,27 @@ function setup(ctx) {
                         onPress: view.Handler(() => { system.OpenExternal("https://github.com/ivan-cavero/opencode-plan-meter"); }),
                     }),
                 ]),
+                ui.text("DAILY BUDGET HISTORY", { size: 10, weight: "semibold", color: "text-weaker", mt: 2 }),
+                ui.row({ align: "center", gap: 8 }, [
+                    ui.text(
+                        setup.historyFile != null
+                            ? setup.historyFile
+                            : setup.openai === null ? "Reading where it is kept…" : "Off · remembered in memory only",
+                        { size: 11, color: "text-weaker", grow: 1, wrap: true }),
+                    setup.historyFile != null
+                        ? ui.button({
+                            text: mark.id === "history-path" ? "Copied" : "Copy path", variant: "ghost", size: "small",
+                            onPress: view.Handler(() => {
+                                system.CopyText(setup.historyFile);
+                                copied.Set({ id: "history-path" });
+                                task.spawn(async () => {
+                                    await task.wait(2);
+                                    if (copied.Get().id === "history-path") copied.Set({ id: null });
+                                });
+                            }),
+                        })
+                        : ui.spacer({ w: 0 }),
+                ]),
                 ui.text(
                     "OpenCode " + String(app.Version) + " · " + String(app.Channel) + " · window plugin contract " + String(ctx.contract),
                     { size: 11, color: "text-weaker" }),
@@ -606,7 +740,7 @@ function setup(ctx) {
 
             // --- Surfaces: what the plugin adds to the app, each one optional.
             const pref = prefs.Get();
-            const sw = (key, title, detail) => ui.col({ key: "sw:" + key, pad: 10, gap: 2, radius: 10, fill: "surface-2" }, [
+            const sw = (key, title, detail, checked) => ui.col({ key: "sw:" + key, pad: 10, gap: 2, radius: 10, fill: "surface-2" }, [
                 ui.row({ align: "center", gap: 10 }, [
                     ui.col({ gap: 2, grow: 1 }, [
                         ui.text(title, { size: 12, weight: "semibold", color: "text-strong" }),
@@ -614,7 +748,7 @@ function setup(ctx) {
                     ]),
                     ui.switch({
                         key: "switch:" + key,
-                        checked: pref[key] === true,
+                        checked: checked !== undefined ? checked : pref[key] === true,
                         onChange: view.Handler((event) => { setPref(key, event.checked === true); }),
                     }),
                 ]),
@@ -622,6 +756,7 @@ function setup(ctx) {
             body.push(ui.text("SURFACES", { size: 10, weight: "semibold", color: "text-weaker", mt: 6 }));
             body.push(sw("rings", "Header rings", "The account marks and the card beside the context meter."));
             body.push(sw("plans", "Plans panel", "A side panel with every account. Reachable from the header card and Cmd/Ctrl+Shift+U; never added to the side panel's + menu."));
+            body.push(sw("pace", "Daily budget", "Under each weekly or monthly limit: what is left for today, the safe daily pace and the last seven days. Its history stays in the local file above.", pref.pace !== false));
             body.push(sw("guides", "Providers panel", "The setup guides as a side panel too, for keeping them open while you run the commands."));
 
             // --- Usage and providers side by side on a wide window, stacked on a narrow one.
@@ -684,7 +819,7 @@ function setup(ctx) {
                         renaming.Set({ key: null });
                         task.spawn(() => renameAccount(account, typed));
                     }),
-                }));
+                }, { pace: prefs.Get().pace !== false }));
             }
         } else if (s.report != null) {
             out.push(ui.text("No provider is set up yet. Its steps are on the right.", { size: 12, color: "text-weak", wrap: true }));
@@ -856,11 +991,12 @@ function setup(ctx) {
                     a.planLabel != null ? ui.pill({ text: a.planLabel }) : ui.box({ w: 1, h: 1 }),
                 ]),
             ];
+            const paceMode = prefs.Get().pace !== false ? "line" : null;
             const windows = a.windows != null ? a.windows : [];
             for (let i = 0; i < windows.length; i++) {
                 const w = windows[i];
                 const id = w.id != null ? w.id : i + 1;
-                block.push(ui.box({ ml: 22 }, [meter("pm:" + String(a.id) + ":" + String(id), w, 246, Math.floor(system.Now() / 1000))]));
+                block.push(ui.box({ ml: 22 }, [meter("pm:" + String(a.id) + ":" + String(id), w, 246, Math.floor(system.Now() / 1000), paceMode)]));
             }
             const rowProps = {
                 key: "pick:" + String(a.id), pad: 8, radius: 8, cursor: "pointer",

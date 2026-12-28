@@ -30,6 +30,25 @@ not resolvable: the app logs `could not resolve anchor` and draws nothing. So th
 inside the rings row. It is not clipped by the header, opens on hover, and closes 0.45 s after the pointer leaves
 both the rings and the card (`closeSoon`).
 
+## Daily budget (pace)
+
+The pacing math and the history live on the **server** (`src/pace.ts`), not in `rune/init.js`, because window stores
+are per machine and the history must outlive them and sync across PCs. `index.ts` wraps every `report` and `rename`
+reply with `pace.apply`, which loads and merges the history file, records today's high-water mark and attaches a
+`pace` object to each window of two days or more (`window.pace`, typed and schema-checked in `rpc.ts`). Five-hour
+windows never get one. History keys are `provider:accountId:windowId`; the file is read before each report and
+written atomically (temp file plus rename) only when something changed, and merges take the highest reading per
+day and the lowest starting reading.
+
+`rune/init.js` only draws it: `meter(key, w, width, nowSeconds, paceMode)` appends `paceBlock` (a divider, the
+Daily budget header with its status, three columns: today, safe per day, tomorrow, and a full-width seven-day bar
+strip) for the first paced window of a card (`paceMode === "full"`), `paceLine` (one line)
+for further windows and the header card's Plans selector, and nothing when the **Daily budget** switch is off
+(`prefs.pace !== false`, on by default). `card(account, width, nowSeconds, rename, opts)` takes `opts.pace`, and
+both call sites pass the switch. The Settings About block shows `setup.historyFile` (empty when `historyFile: false`)
+with a **Copy path** button. `scripts/pace-check.ts` (`npm run check:pace`) checks the math, the high-water merge
+and the file store without a network.
+
 ## Placements that were tried
 
 | Place | Result |

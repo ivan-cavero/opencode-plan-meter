@@ -22,6 +22,7 @@ omitted means every channel), `capabilities`, `authors`, `homepage`, `license`.
 
 | Plugin | `contract` | What it needs from the app |
 | --- | --- | --- |
+| 1.10.0 | 1.21 | No new host API: daily budgets are computed on the server and drawn with plain `ui.box`/`ui.col`; the `setup` RPC gained `historyFile` |
 | 1.7.0 | 1.21 | `./gui-experimental` resolving to `plugin.toml`, `AddSettingsPage`, `PanelSpec.launcher`, `ctx.storage`, `Slot("session.header")` |
 | 1.6.x | 1.21 | `ctx.CreateEditor`, `ui.field`, `ui.iconButton` |
 | 1.5.x | 1.21 | `ui.col({ scrollY, maxH })`, `System.CopyText`, `Rpc` with `server-write` |
@@ -35,8 +36,9 @@ omitted means every channel), `capabilities`, `authors`, `homepage`, `license`.
 2. Set the same `version` in `package.json` and `rune/plugin.toml`, then refresh the lock:
    `npm install --package-lock-only --no-audit --no-fund`.
 3. Add the entry at the top of `CHANGELOG.md`, with what changed and whether the user must re-approve.
-4. Run the checks in order: `npm run typecheck`, `node --check rune/init.js`, `PLAN_METER_OPTIONS='{}' node
-   scripts/smoke.ts`, then a headless render with `--plugin-dir <repo>/rune` for anything under `rune/`.
+4. Run the checks in order: `npm run typecheck`, `node --check rune/init.js`, `npm run check:pace`,
+   `PLAN_METER_OPTIONS='{}' node scripts/smoke.ts`, then a headless render with `--plugin-dir <repo>/rune` for
+   anything under `rune/`.
 5. Commit as a work unit and tag it: `git tag -a v1.7.0 -m "1.7.0"`. Pushing is the maintainer's call.
 6. Publish by one of two routes:
    - **Git**: nothing to publish. A user lists `github:ivan-cavero/opencode-plan-meter#main` (or a Git
