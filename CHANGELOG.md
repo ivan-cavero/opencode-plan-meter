@@ -3,6 +3,11 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.13.1 - 2026-12-28
+
+- ChatGPT Go has a default price of 8 EUR so it counts in the monthly total; the header card's hint text wraps instead of overflowing the 320 pt card, and Unlimited rows there no longer toggle header rings.
+- Note: the monthly total still sums per currency without converting (`€35.50 + $20` keeps euros and dollars apart).
+
 ## 1.13.0 - 2026-12-28
 
 - **Daily budget**: every weekly or monthly limit (any window of two days or more) now shows, inside the account

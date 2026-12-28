@@ -19,7 +19,8 @@ export const PRESETS: readonly PricePreset[] = [
   { provider: "opendesign", plan: "Go", amount: 8, currency: "EUR" },
   { provider: "anthropic", plan: "Pro", amount: 18, currency: "EUR" },
   { provider: "anthropic", plan: "Max", amount: 100, currency: "EUR" },
-  // Billed in dollars by the vendor, so they stay dollars: the total never converts.
+  // Plus and Pro are billed in dollars by the vendor, so they stay dollars: the total never converts.
+  { provider: "chatgpt", plan: "Go", amount: 8, currency: "EUR" },
   { provider: "chatgpt", plan: "Plus", amount: 20, currency: "USD" },
   { provider: "chatgpt", plan: "Pro", amount: 200, currency: "USD" },
 ];

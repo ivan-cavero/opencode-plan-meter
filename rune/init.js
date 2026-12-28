@@ -1134,19 +1134,16 @@ function setup(ctx) {
                 const id = w.id != null ? w.id : i + 1;
                 block.push(ui.box({ ml: 22 }, [meter("pm:" + String(a.id) + ":" + String(id), w, 246, Math.floor(system.Now() / 1000), paceMode)]));
             }
-            if (!ringable) {
-                block.push(ui.text(
-                    a.limitless === true
-                        ? (a.cost != null ? "Unlimited · " + costMoney(a.cost) + " / month" : "Unlimited")
-                        : "Nothing to draw",
-                    { size: 11, color: "text-weaker", ml: 22 },
-                ));
+            if (!ringable && a.limitless !== true) {
+                block.push(ui.text("Nothing to draw", { size: 11, color: "text-weaker", ml: 22 }));
             }
-            const rowProps = {
-                key: "pick:" + String(a.id), pad: 8, radius: 8, cursor: "pointer",
-                hover: "surface-hover",
-                onPress: view.Handler(() => { toggleAccount(a.id); }),
-            };
+            const rowProps = ringable
+                ? {
+                    key: "pick:" + String(a.id), pad: 8, radius: 8, cursor: "pointer",
+                    hover: "surface-hover",
+                    onPress: view.Handler(() => { toggleAccount(a.id); }),
+                }
+                : { key: "pick:" + String(a.id), pad: 8, radius: 8 };
             if (checked) rowProps.fill = "surface-selected";
             rows.push(ui.col(rowProps, block));
         }
@@ -1171,7 +1168,7 @@ function setup(ctx) {
                         ui.text(report.monthlyTotal.map(costMoney).join(" + "), { size: 13, weight: "semibold", color: "text-strong", tabular: true }),
                     ])
                     : ui.spacer({ w: 0, h: 0 }),
-                ui.text("Tick the accounts with a limit to show in the header; Unlimited plans are listed for their price", { size: 11, color: "text-weaker", mx: 8, mb: 4 }),
+                ui.text("Tick the accounts with a limit to show in the header", { size: 11, color: "text-weaker", mx: 8, mb: 4, wrap: true }),
                 ui.row(autoProps, [
                     ui.checkbox({ text: "", checked: auto, presentation: true }),
                     ui.text("Follow the fullest limit", { size: 12, color: "text-base", grow: 1 }),
