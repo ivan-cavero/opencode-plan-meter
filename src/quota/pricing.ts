@@ -77,7 +77,7 @@ export function parseCost(value: unknown): UsageCost | undefined {
   if (typeof value !== "string" || value === "") return undefined;
   try {
     const parsed = JSON.parse(value) as Partial<UsageCost>;
-    if (typeof parsed.amount !== "number" || !Number.isFinite(parsed.amount) || parsed.amount <= 0) return undefined;
+    if (typeof parsed.amount !== "number" || !Number.isFinite(parsed.amount) || parsed.amount < 0) return undefined;
     const currency = typeof parsed.currency === "string" && parsed.currency !== "" ? parsed.currency.slice(0, 8) : "EUR";
     return { amount: parsed.amount, currency, period: "month" };
   } catch {

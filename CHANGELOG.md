@@ -3,6 +3,12 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
+## 1.13.2 - 2026-12-28
+
+- Setting an account's monthly price to **0** in *Settings → Edit cost* now stores a real free price that beats the plan's default (for example a ChatGPT Go bundled with Revolut) and adds nothing to the total. Previously 0 deleted the override and the default price came back.
+- Leaving the price field empty resets to the plan's default price (`clearPrice`); an invalid amount keeps the editor open instead of wiping the price to 0.
+- Tidier *Settings → Subscription usage*: the monthly total sits on its own row, each card is grouped with its Edit cost control and form, and the fields span the full card width.
+
 ## 1.13.1 - 2026-12-28
 
 - ChatGPT Go has a default price of 8 EUR so it counts in the monthly total; the header card's hint text wraps instead of overflowing the 320 pt card, and Unlimited rows there no longer toggle header rings.

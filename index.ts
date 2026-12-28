@@ -201,18 +201,16 @@ export default Plugin.define({
         return { report: await withPace(await withDetails(await collectUsage(collect, false))) };
       },
       cost: async (raw) => {
-        const input = raw as { provider: string; id: string; amount?: number; currency?: string; renewsAt?: string };
+        const input = raw as { provider: string; id: string; amount?: number; currency?: string; renewsAt?: string; clearPrice?: boolean };
         const provider = input.provider.slice(0, 64);
         const id = input.id.slice(0, 256);
-        if (input.amount !== undefined) {
-          if (input.amount <= 0) {
-            await ctx.storage.remove(costKey(provider, id));
-          } else if (Number.isFinite(input.amount)) {
-            const stored = (await readPrices()).get(provider + ":" + id);
-            const currency = (input.currency ?? stored?.currency ?? "EUR").trim().slice(0, 8) || "EUR";
-            const amount = Math.round(input.amount * 100) / 100;
-            await ctx.storage.set(costKey(provider, id), JSON.stringify({ amount, currency, period: "month" }));
-          }
+        if (input.clearPrice === true) {
+          await ctx.storage.remove(costKey(provider, id));
+        } else if (input.amount !== undefined && Number.isFinite(input.amount)) {
+          const amount = Math.round(Math.max(0, input.amount) * 100) / 100;
+          const stored = (await readPrices()).get(provider + ":" + id);
+          const currency = (input.currency ?? stored?.currency ?? "EUR").trim().slice(0, 8) || "EUR";
+          await ctx.storage.set(costKey(provider, id), JSON.stringify({ amount, currency, period: "month" }));
         }
         if (input.renewsAt !== undefined) {
           const date = input.renewsAt.trim().slice(0, 32);

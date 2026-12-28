@@ -51,7 +51,7 @@ test("a limitless account keeps no windows and its own counters", () => {
 test("parseCost rejects junk instead of crashing the settings page", () => {
   assert.equal(parseCost(undefined), undefined);
   assert.equal(parseCost("{}"), undefined);
-  assert.equal(parseCost('{"amount":0}'), undefined);
+  assert.deepEqual(parseCost('{"amount":0}'), { amount: 0, currency: "EUR", period: "month" });
   assert.deepEqual(parseCost('{"amount":12.5,"currency":"EUR"}'), { amount: 12.5, currency: "EUR", period: "month" });
 });
 
@@ -60,12 +60,12 @@ test("prices format with the right symbol", () => {
   assert.equal(formatMonthly({ amount: 20, currency: "USD", period: "month" }), "$20/month");
 });
 
-test("a stored zero price means free, so it adds nothing to the total", () => {
-  const out = applyCosts(
-    report(account("tarka", "main", "Unlimited")),
-    new Map([["tarka:main", { amount: 0, currency: "EUR", period: "month" }]]),
-    new Map(),
-  );
+test("a stored zero price beats a preset and means free, so it adds nothing to the total", () => {
+  const go = account("chatgpt", "revolut", "Go");
+  assert.equal(presetCost("chatgpt", "Go")?.amount, 8);
+  const stored = parseCost(JSON.stringify({ amount: 0, currency: "EUR", period: "month" }));
+  assert.ok(stored);
+  const out = applyCosts(report(go), new Map([["chatgpt:revolut", stored]]), new Map());
   assert.equal(out.accounts[0]?.cost?.amount, 0);
-  assert.deepEqual(monthlyTotal(out.accounts), []);
+  assert.deepEqual(out.monthlyTotal, []);
 });

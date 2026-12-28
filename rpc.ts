@@ -316,7 +316,8 @@ export const UsageRpc = Rpc.define({
     },
     /**
      * Stores what one account costs per month, and optionally when it renews, then answers the report
-     * again so the window redraws. amount 0 clears the stored price; renewsAt "" clears the date.
+     * again so the window redraws. amount 0 stores a free price (beats a preset); clearPrice resets to
+     * the preset; renewsAt "" clears the renewal date.
      */
     cost: {
       input: {
@@ -327,6 +328,7 @@ export const UsageRpc = Rpc.define({
           amount: { type: "number", minimum: 0 },
           currency: { type: "string", minLength: 1, maxLength: 8 },
           renewsAt: { type: "string", maxLength: 32 },
+          clearPrice: { type: "boolean" },
         },
         required: ["provider", "id"],
         additionalProperties: false,
