@@ -60,6 +60,14 @@ export type ChatgptCredential = {
   readonly expiresAt?: number;
 };
 
+/** One Tarka Unlimited account: unlimited tokens on DeepSeek V4.1 Flash, so the card has no percentages. */
+export type TarkaAccountOption = {
+  /** Stable id, unique across accounts. */
+  readonly id: string;
+  /** Card title; defaults to "Tarka", or "Tarka · <id>" when there are several. */
+  readonly label?: string;
+};
+
 export type CollectOptions = {
   /** Claude Code config directory; defaults to ~/.claude. */
   readonly anthropicConfigDir?: string;
@@ -72,6 +80,7 @@ export type CollectOptions = {
   readonly resolveChatgptCredential?: () => Promise<ChatgptCredential | undefined>;
   /** ChatGPT accounts, each with its own sign-in source. One default account when omitted. */
   readonly chatgptAccounts?: readonly ChatgptAccountOption[];
+  readonly tarkaAccounts?: readonly TarkaAccountOption[];
   /** The Vela CLI bundled with Open Design; discovered when omitted. */
   readonly velaPath?: string;
   /** OpenDesign workspace id; discovered from the CLI session when omitted. */

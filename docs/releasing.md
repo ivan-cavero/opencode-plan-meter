@@ -22,7 +22,7 @@ omitted means every channel), `capabilities`, `authors`, `homepage`, `license`.
 
 | Plugin | `contract` | What it needs from the app |
 | --- | --- | --- |
-| 1.10.0 | 1.21 | No new host API: daily budgets are computed on the server and drawn with plain `ui.box`/`ui.col`; the `setup` RPC gained `historyFile` |
+| 1.13.0 | 1.21 | No new host API: daily budgets are computed on the server and drawn with plain `ui.box`/`ui.col`; the `setup` RPC gained `historyFile` and there is a `cost` RPC |
 | 1.7.0 | 1.21 | `./gui-experimental` resolving to `plugin.toml`, `AddSettingsPage`, `PanelSpec.launcher`, `ctx.storage`, `Slot("session.header")` |
 | 1.6.x | 1.21 | `ctx.CreateEditor`, `ui.field`, `ui.iconButton` |
 | 1.5.x | 1.21 | `ui.col({ scrollY, maxH })`, `System.CopyText`, `Rpc` with `server-write` |

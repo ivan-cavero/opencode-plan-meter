@@ -79,6 +79,30 @@ function money(n) {
 }
 
 // Credits are not money: group thousands, keep at most one decimal ("12,842.4").
+/** A monthly price with its own currency symbol; cards never convert between currencies. */
+function costMoney(cost) {
+    if (cost == null || cost.amount == null) return "";
+    const sym = cost.currency === "EUR" ? "€" : cost.currency === "USD" ? "$" : String(cost.currency) + " ";
+    const amount = Number.isInteger(cost.amount) ? String(cost.amount) : Number(cost.amount).toFixed(2);
+    return sym + amount;
+}
+
+/** Compact token/request counts for a limitless plan's "spent" row. */
+function fmtCount(n) {
+    const value = toNumber(n, 0);
+    if (value >= 1e9) return (value / 1e9).toFixed(2) + "B";
+    if (value >= 1e6) return (value / 1e6).toFixed(2) + "M";
+    if (value >= 1e3) return Math.round(value / 1e3) + "k";
+    return String(Math.round(value));
+}
+
+/** "spent / total", where an absent total is the plan's infinity. */
+function counterText(counter) {
+    const spent = counter.unit === "usd" ? money(toNumber(counter.value, 0)) : fmtCount(counter.value);
+    const total = counter.total != null ? (counter.unit === "usd" ? money(toNumber(counter.total, 0)) : fmtCount(counter.total)) : "∞";
+    return spent + " / " + total;
+}
+
 function fmtCredits(n) {
     const parts = Math.abs(n).toFixed(1).split(".");
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -271,6 +295,31 @@ function card(account, width, nowSeconds, rename, opts) {
         const paceMode = showPace && w.pace != null ? (paceBlocks === 0 ? "full" : "line") : null;
         children.push(meter(String(account.id) + ":" + String(id), w, inner, nowSeconds, paceMode));
         if (paceMode === "full") paceBlocks += 1;
+    }
+    // A plan without a cap has no percentages to draw: one line says it, then counters show what was spent.
+    if (account.limitless === true) {
+        children.push(ui.row({ align: "center", mt: 10 }, [
+            ui.text("Unlimited", { size: 12, color: "text-weak", grow: 1 }),
+            ui.pill({ text: "∞" }),
+        ]));
+    }
+    const counters = account.counters != null ? account.counters : [];
+    for (let i = 0; i < counters.length; i++) {
+        const counter = counters[i];
+        const row = ui.row({ align: "center", mt: 8 }, [
+            ui.text(counter.label != null ? counter.label : counter.id, { size: 12, color: "text-weak", grow: 1 }),
+            ui.text(counterText(counter), { size: 12, weight: "semibold", tabular: true }),
+        ]);
+        children.push(counter.detail != null
+            ? ui.col({ gap: 1 }, [row, ui.text(counter.detail, { size: 11, color: "text-weaker", wrap: true })])
+            : row);
+    }
+    if (account.cost != null) {
+        const renews = account.renewsAt != null ? " · renews " + String(account.renewsAt).slice(0, 10) : "";
+        children.push(ui.row({ align: "center", mt: 10 }, [
+            ui.text("Monthly", { size: 12, color: "text-weak", grow: 1 }),
+            ui.text(costMoney(account.cost) + renews, { size: 12, weight: "semibold", tabular: true }),
+        ]));
     }
     if (account.balance != null) {
         const bal = account.balance;
@@ -523,6 +572,10 @@ function setup(ctx) {
     // The account whose name is being typed, as "provider:id", and the name typed into the one editor.
     const renaming = store.Memory("rename", { key: null });
     const nameEditor = ctx.CreateEditor("");
+    // Which account's price row is open, and the two fields it edits (amount+currency, renewal date).
+    const costing = store.Memory("cost-edit", { key: null });
+    const priceEditor = ctx.CreateEditor("");
+    const dateEditor = ctx.CreateEditor("");
     // Which surfaces this user wants. Saved globally, so every window agrees.
     const prefs = store.Value("prefs", { rings: true, plans: true, guides: false, dismissSetup: false });
     const setPref = (key, value) => {
@@ -555,6 +608,31 @@ function setup(ctx) {
         try {
             const res = await server.RequestAsync("POST", "/api/rpc/usage/rename", {
                 input: { provider: String(account.provider), id: String(account.id), label: label },
+            }, { server: "local", timeout: 20 });
+            if (res != null && res.ok && res.json != null && res.json.output != null && res.json.output.report != null) {
+                state.Set({ loading: false, report: res.json.output.report, error: null });
+                return true;
+            }
+        } catch {
+            // The answer is lost: keep what the panel showed and re-read below.
+        }
+        void refresh(false);
+        return false;
+    }
+
+    // Stores what an account costs per month and when it renews. "9.50 EUR" sets the currency; 0 means
+    // free. The server answers with the report again, so the cards redraw from that reply.
+    async function saveCost(account, priceText, dateText) {
+        const text = String(priceText != null ? priceText : "").replace(",", ".").trim();
+        const match = text.match(/^([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z]{3})?$/);
+        const amount = match != null ? Number(match[1]) : 0;
+        const currency = match != null && match[2] != null
+            ? match[2].toUpperCase()
+            : account.cost != null && account.cost.currency != null ? account.cost.currency : "EUR";
+        const renewsAt = String(dateText != null ? dateText : "").trim();
+        try {
+            const res = await server.RequestAsync("POST", "/api/rpc/usage/cost", {
+                input: { provider: String(account.provider), id: String(account.id), amount: amount, currency: currency, renewsAt: renewsAt },
             }, { server: "local", timeout: 20 });
             if (res != null && res.ok && res.json != null && res.json.output != null && res.json.output.report != null) {
                 state.Set({ loading: false, report: res.json.output.report, error: null });
@@ -786,8 +864,15 @@ function setup(ctx) {
         const all = s.report != null ? s.report.accounts : null;
         const shownCards = all != null ? all.filter((a) => a.configured !== false) : [];
         const width = cardWidth != null ? cardWidth : 600;
+        const totals = s.report != null && s.report.monthlyTotal != null ? s.report.monthlyTotal : [];
         out.push(ui.row({ key: "hub-head", align: "center", gap: 8 }, [
             ui.text("USAGE", { size: 10, weight: "semibold", color: "text-weaker", grow: 1 }),
+            totals.length > 0
+                ? ui.row({ align: "center", gap: 6 }, [
+                    ui.text("Total per month", { size: 11, color: "text-weaker" }),
+                    ui.pill({ text: totals.map(costMoney).join(" + ") }),
+                ])
+                : ui.spacer({ w: 0, h: 0 }),
             ui.text(shownCards.length === 1 ? "1 account" : String(shownCards.length) + " accounts", { size: 11, color: "text-weaker" }),
             ui.button({
                 text: "Refresh", variant: "ghost", size: "small",
@@ -819,7 +904,51 @@ function setup(ctx) {
                         renaming.Set({ key: null });
                         task.spawn(() => renameAccount(account, typed));
                     }),
-                }, { pace: prefs.Get().pace !== false }));
+}, { pace: prefs.Get().pace !== false }));
+                // Price and renewal are per account and stored by the server, so the user can fix a promo
+                // price or a different currency without editing the plugin's options.
+                const costId = String(account.provider) + ":" + String(account.id);
+                if (costing.Get().key === costId) {
+                    out.push(ui.col({ key: "cost-edit:" + costId, pad: 10, gap: 6, radius: 10, fill: "surface-1", border: "border-weak" }, [
+                        ui.text("Monthly price and renewal", { size: 12, weight: "semibold", color: "text-strong" }),
+                        ui.text("Amount per month, for example 9.50 EUR, or 0 for free. Renewal as YYYY-MM-DD; empty clears both.", { size: 11, color: "text-weaker", wrap: true }),
+                        ui.field({ key: "price-field:" + costId, editor: priceEditor, placeholder: "9.50 EUR", size: "small" }),
+                        ui.field({ key: "date-field:" + costId, editor: dateEditor, placeholder: "2027-01-25", size: "small" }),
+                        ui.row({ gap: 6 }, [
+                            ui.button({
+                                text: "Save", variant: "primary", size: "small",
+                                onPress: view.Handler(() => {
+                                    const price = priceEditor.Text();
+                                    const date = dateEditor.Text();
+                                    costing.Set({ key: null });
+                                    task.spawn(() => saveCost(account, price, date));
+                                }),
+                            }),
+                            ui.button({ text: "Cancel", variant: "ghost", size: "small", onPress: view.Handler(() => { costing.Set({ key: null }); }) }),
+                        ]),
+                    ]));
+                } else {
+                    out.push(ui.row({ key: "cost-row:" + costId, align: "center", gap: 6, px: 2 }, [
+                        ui.text(
+                            account.cost != null
+                                ? "Pays " + costMoney(account.cost) + " / month" + (account.renewsAt != null ? " · renews " + String(account.renewsAt).slice(0, 10) : "")
+                                : "No monthly price set",
+                            { size: 11, color: "text-weak", grow: 1, wrap: true }),
+                        ui.button({
+                            text: "Edit cost", variant: "ghost", size: "small",
+                            onPress: view.Handler(() => {
+                                costing.Set({ key: costId });
+                                priceEditor.SetText(account.cost != null ? String(account.cost.amount) : "");
+                                dateEditor.SetText(account.renewsAt != null ? String(account.renewsAt).slice(0, 10) : "");
+                                task.spawn(async () => {
+                                    await task.wait(0.05);
+                                    priceEditor.Focus();
+                                });
+                            }),
+                        }),
+                    ]));
+                }
+
             }
         } else if (s.report != null) {
             out.push(ui.text("No provider is set up yet. Its steps are on the right.", { size: 12, color: "text-weak", wrap: true }));
@@ -978,25 +1107,40 @@ function setup(ctx) {
         if (auto) autoProps.fill = "surface-selected";
 
         const rows = [];
-        const accounts = ringAccounts(report);
+        // Every configured account, not only the ring-eligible ones: a limitless plan has no
+        // percentage to draw, but its name, plan and monthly price still belong in this list.
+        const accounts = report != null && report.accounts != null
+            ? report.accounts.filter((account) => account.configured !== false)
+            : [];
         for (let ai = 0; ai < accounts.length; ai++) {
             const a = accounts[ai];
             const brandColor = a.color != null ? ui.hex(a.color) : "icon-base";
+            const windows = a.windows != null ? a.windows : [];
+            const ringable = windows.length > 0;
             const checked = !auto && isShown[a.id] === true;
             const block = [
                 ui.row({ align: "center", gap: 8 }, [
-                    ui.checkbox({ text: "", checked: checked, presentation: true }),
+                    ringable ? ui.checkbox({ text: "", checked: checked, presentation: true }) : ui.box({ w: 16, h: 16 }),
                     a.icon != null ? ui.icon(a.icon, { size: 14, color: brandColor }) : ui.box({ w: 14, h: 14 }),
                     ui.text(a.label != null ? a.label : a.id, { size: 12, weight: "semibold", color: "text-strong", grow: 1, truncate: true }),
+                    a.cost != null ? ui.text(costMoney(a.cost) + "/mo", { size: 11, color: "text-weak", tabular: true }) : ui.box({ w: 1, h: 1 }),
                     a.planLabel != null ? ui.pill({ text: a.planLabel }) : ui.box({ w: 1, h: 1 }),
                 ]),
             ];
             const paceMode = prefs.Get().pace !== false ? "line" : null;
-            const windows = a.windows != null ? a.windows : [];
+
             for (let i = 0; i < windows.length; i++) {
                 const w = windows[i];
                 const id = w.id != null ? w.id : i + 1;
                 block.push(ui.box({ ml: 22 }, [meter("pm:" + String(a.id) + ":" + String(id), w, 246, Math.floor(system.Now() / 1000), paceMode)]));
+            }
+            if (!ringable) {
+                block.push(ui.text(
+                    a.limitless === true
+                        ? (a.cost != null ? "Unlimited · " + costMoney(a.cost) + " / month" : "Unlimited")
+                        : "Nothing to draw",
+                    { size: 11, color: "text-weaker", ml: 22 },
+                ));
             }
             const rowProps = {
                 key: "pick:" + String(a.id), pad: 8, radius: 8, cursor: "pointer",
@@ -1021,7 +1165,13 @@ function setup(ctx) {
                 }),
             }, [
                 ui.text("Plan usage", { size: 12, weight: "semibold", color: "text-strong", mx: 8, mt: 2 }),
-                ui.text("Tick the accounts to show in the header", { size: 11, color: "text-weaker", mx: 8, mb: 4 }),
+                report != null && report.monthlyTotal != null && report.monthlyTotal.length > 0
+                    ? ui.row({ key: "plans-total", align: "center", gap: 6, mx: 8, mt: 2 }, [
+                        ui.text("Total per month", { size: 11, color: "text-weaker", grow: 1 }),
+                        ui.text(report.monthlyTotal.map(costMoney).join(" + "), { size: 13, weight: "semibold", color: "text-strong", tabular: true }),
+                    ])
+                    : ui.spacer({ w: 0, h: 0 }),
+                ui.text("Tick the accounts with a limit to show in the header; Unlimited plans are listed for their price", { size: 11, color: "text-weaker", mx: 8, mb: 4 }),
                 ui.row(autoProps, [
                     ui.checkbox({ text: "", checked: auto, presentation: true }),
                     ui.text("Follow the fullest limit", { size: 12, color: "text-base", grow: 1 }),

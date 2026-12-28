@@ -3,7 +3,7 @@
 Every release bumps the same version in `package.json` and `rune/plugin.toml`. The window plugin's `contract`
 says which app it targets; `docs/releasing.md` explains both and how a release is cut.
 
-## 1.10.0 — 2026-12-19
+## 1.13.0 - 2026-12-28
 
 - **Daily budget**: every weekly or monthly limit (any window of two days or more) now shows, inside the account
   card under its meter, what is left for today, the safe daily pace that lasts to the reset, tomorrow's
@@ -17,6 +17,43 @@ says which app it targets; `docs/releasing.md` explains both and how a release i
 - *Settings → Subscription usage* shows the history path with **Copy path**, and the About text says what the
   history keeps. The header card and the Plans selector show a one-line summary for paced windows.
 - The window plugin changed: approve **Subscription usage** again in *Settings → Extensions → Plugins*.
+
+## 1.12.0 — 2026-12-25
+
+- Prices are Ivan's: **OpenDesign Go €8**, **Claude Pro €18**, Tarka Unlimited €9.50, all in euros; ChatGPT
+  stays in dollars because the vendor bills it that way. Any card can still be overridden in Settings.
+- The total reads as a **row**: "Total per month" on the left, the amount in 13pt semibold on the right;
+  Settings shows it as a pill in the USAGE header.
+
+## 1.11.2 — 2026-12-25
+
+- Tarka has its own mark: its two-triangle logo (from tarkahq.com/favicon.svg, drawn as a
+  `currentColor` mask) in `rune/icons/tarka.svg`, tinted with the site's accent `#FB5B34`, so its
+  card and its row in the Plans panel are recognisable at a glance.
+
+## 1.11.1 — 2026-12-25
+
+- The Plans panel lists **every** configured account, not only the ones with a 5-hour or weekly meter,
+  so a limitless plan (Tarka Unlimited) shows its name, its plan pill and its monthly price. Its
+  checkbox is left out because it has no arc to draw in the header.
+- Each row now carries its own price, and the panel spells the sum out as **Total per month**.
+
+## 1.11.0 — 2026-12-25
+
+- Tarka Unlimited is a provider of its own now: a card with `Unlimited`, no 5-hour or weekly windows,
+  the monthly price from the preset, and a note that the month's token total lives in the Tarka
+  console. The console session token is HTTP-only and the Control API refuses a seat key, so the
+  card does not invent a spend figure.
+
+## 1.10.0 — 2026-12-25
+
+- Each account can carry its monthly price and renewal date. The price defaults to a public preset for
+  its plan (Tarka Unlimited €9.50, ChatGPT Plus $20, Claude Pro $20) and is editable per account in
+  Settings → Usage: type `9.50 EUR` or `0` for free, and a renewal date as `YYYY-MM-DD`.
+- The Plans panel and the Usage header show the **total paid per month**, summed per currency and never
+  converted.
+- The RPC carries `cost`, `renewsAt`, `monthlyTotal`, and the shape a limitless plan needs
+  (`limitless` + `counters`), so a provider without a cap draws "spent / ∞" rows instead of percentages.
 
 ## 1.9.1 — 2026-12-16
 
